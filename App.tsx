@@ -31,6 +31,7 @@ import { User, Tenant } from './types';
 import { MOCK_USERS, MOCK_TENANTS } from './constants';
 import { loginWithEmail, logout as authLogout } from './services/authService';
 import { hasSupabaseConfig, supabase } from './services/supabaseClient';
+import { listTenants, upsertTenants } from './services/tenantService';
 
 export type View = 'dashboard' | 'inbox' | 'contacts' | 'reseller' | 'settings' | 'agents' | 'campaigns' | 'billing' | 'team' | 'documentation' | 'profile';
 
@@ -93,6 +94,23 @@ const App = () => {
     restoreSupabaseSession();
   }, []);
 
+  useEffect(() => {
+    const loadSupabaseTenants = async () => {
+      if (!user || !hasSupabaseConfig) return;
+      try {
+        const tenants = await listTenants();
+        if (tenants.length) {
+          setDbTenants(tenants);
+          localStorage.setItem('iads_tenants', JSON.stringify(tenants));
+        }
+      } catch (e) {
+        console.error('Error loading tenants from Supabase', e);
+      }
+    };
+
+    loadSupabaseTenants();
+  }, [user?.id]);
+
   // Update LocalStorage whenever DB changes
   const updateUsers = (newUsers: User[]) => {
     setDbUsers(newUsers);
@@ -107,6 +125,10 @@ const App = () => {
   const updateTenants = (newTenants: Tenant[]) => {
     setDbTenants(newTenants);
     localStorage.setItem('iads_tenants', JSON.stringify(newTenants));
+
+    if (hasSupabaseConfig) {
+      upsertTenants(newTenants).catch((e) => console.error('Failed syncing tenants to Supabase', e));
+    }
   };
 
   const updatePlatformLogo = (newLogo: string) => {
@@ -287,7 +309,7 @@ const App = () => {
               onUpdateTenant={(t) => updateTenants(dbTenants.map(item => item.id === t.id ? t : item))}
             />
           )}
-          {currentView === 'contacts' && <Contacts />}
+          {currentView === 'contacts' && <Contacts currentUser={user} />}
           {currentView === 'campaigns' && <Campaigns />}
           {currentView === 'billing' && <Billing />}
           {currentView === 'documentation' && <Documentation />}

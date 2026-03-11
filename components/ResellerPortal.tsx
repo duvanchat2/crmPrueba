@@ -68,7 +68,7 @@ const ResellerPortal: React.FC<Props> = ({ tenants, onUpdateTenants, users, onUp
       return;
     }
 
-    const tenantId = 't-' + Date.now();
+    const tenantId = crypto.randomUUID();
     const tenant: Tenant = {
         id: tenantId,
         ...newTenant,

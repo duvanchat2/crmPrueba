@@ -1,13 +1,29 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MOCK_CONTACTS } from '../constants';
-import { Contact } from '../types';
+import { Contact, User } from '../types';
+import { hasSupabaseConfig } from '../services/supabaseClient';
+import { deleteContact, listContacts, saveContact } from '../services/contactsService';
 import { Search, Plus, Filter, MoreHorizontal, MessageSquare, Trash2, Edit2, X, Phone, Mail, Building, Tag, User, Users } from 'lucide-react';
 
-const Contacts = () => {
+const Contacts = ({ currentUser }: { currentUser: User }) => {
   // Convert object to array for the list
   const [contacts, setContacts] = useState<Contact[]>(Object.values(MOCK_CONTACTS));
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    const load = async () => {
+      if (!hasSupabaseConfig) return;
+      try {
+        const rows = await listContacts(currentUser);
+        setContacts(rows);
+      } catch (e) {
+        console.error('Error loading contacts from Supabase', e);
+      }
+    };
+    load();
+  }, [currentUser.id]);
   
   // Modal States
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -51,37 +67,60 @@ const Contacts = () => {
     setIsModalOpen(true);
   };
 
-  const handleDelete = (id: string) => {
-    if (confirm('Are you sure you want to delete this contact?')) {
-      setContacts(contacts.filter(c => c.id !== id));
+  const handleDelete = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this contact?')) return;
+
+    const previous = contacts;
+    setContacts(contacts.filter(c => c.id !== id));
+
+    if (hasSupabaseConfig) {
+      try {
+        await deleteContact(id);
+      } catch (e) {
+        console.error('Delete failed, restoring contact', e);
+        setContacts(previous);
+      }
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!formData.name || !formData.phoneNumber) return;
+    setIsSaving(true);
 
     const tagsArray = formData.tags.split(',').map(t => t.trim()).filter(t => t !== '');
 
-    if (editingContact) {
-      // Update existing
-      setContacts(contacts.map(c => c.id === editingContact.id ? {
-        ...c,
-        ...formData,
-        tags: tagsArray,
-        avatar: c.avatar // Keep existing avatar
-      } : c));
-    } else {
-      // Create new
-      const newContact: Contact = {
-        id: Date.now().toString(),
-        ...formData,
-        tags: tagsArray,
-        avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(formData.name)}&background=random`,
-      };
-      setContacts([...contacts, newContact]);
-    }
+    const draft: Contact = editingContact
+      ? {
+          ...editingContact,
+          ...formData,
+          tags: tagsArray,
+          avatar: editingContact.avatar,
+          tenantId: editingContact.tenantId || currentUser.tenantId,
+        }
+      : {
+          id: crypto.randomUUID(),
+          ...formData,
+          tags: tagsArray,
+          avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(formData.name)}&background=random`,
+          tenantId: currentUser.tenantId,
+        };
 
-    handleCloseModal();
+    try {
+      const saved = hasSupabaseConfig ? await saveContact(draft, currentUser) : draft;
+
+      if (editingContact) {
+        setContacts(contacts.map(c => c.id === editingContact.id ? saved : c));
+      } else {
+        setContacts([saved, ...contacts]);
+      }
+
+      handleCloseModal();
+    } catch (e) {
+      console.error('Error saving contact', e);
+      alert('No se pudo guardar el contacto.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleCloseModal = () => {
@@ -350,10 +389,10 @@ const Contacts = () => {
               </button>
               <button 
                 onClick={handleSave}
-                disabled={!formData.name || !formData.phoneNumber}
+                disabled={!formData.name || !formData.phoneNumber || isSaving}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {editingContact ? 'Save Changes' : 'Create Contact'}
+                {isSaving ? 'Guardando...' : (editingContact ? 'Save Changes' : 'Create Contact')}
               </button>
             </div>
           </div>

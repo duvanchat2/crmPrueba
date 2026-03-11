@@ -10,6 +10,9 @@ create table if not exists public.tenants (
   address text,
   plan text not null default 'basic' check (plan in ('basic','pro','golden')),
   status text not null default 'trial' check (status in ('active','trial','suspended')),
+  users_count int not null default 0,
+  monthly_revenue numeric not null default 0,
+  next_billing date,
   logo_url text,
   created_at timestamptz not null default now()
 );
@@ -60,6 +63,58 @@ on public.profiles for select
 using (
   tenant_id in (
     select me.tenant_id from public.profiles me where me.id = auth.uid()
+  )
+);
+
+create policy if not exists "superadmin_can_manage_tenants"
+on public.tenants for all
+using (
+  exists (
+    select 1 from public.profiles p
+    where p.id = auth.uid() and p.role = 'superadmin'
+  )
+)
+with check (
+  exists (
+    select 1 from public.profiles p
+    where p.id = auth.uid() and p.role = 'superadmin'
+  )
+);
+
+create table if not exists public.contacts (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references public.tenants(id) on delete cascade,
+  name text not null,
+  phone_number text not null,
+  email text,
+  avatar_url text,
+  tags text[] not null default '{}',
+  notes text not null default '',
+  company text,
+  is_group boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+alter table public.contacts enable row level security;
+
+create policy if not exists "tenant_members_can_read_contacts"
+on public.contacts for select
+using (
+  tenant_id in (
+    select p.tenant_id from public.profiles p where p.id = auth.uid()
+  )
+);
+
+create policy if not exists "tenant_members_can_manage_contacts"
+on public.contacts for all
+using (
+  tenant_id in (
+    select p.tenant_id from public.profiles p where p.id = auth.uid()
+  )
+)
+with check (
+  tenant_id in (
+    select p.tenant_id from public.profiles p where p.id = auth.uid()
   )
 );
 

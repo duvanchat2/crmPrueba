@@ -32,6 +32,7 @@ export interface Contact {
   notes: string;
   company?: string;
   isGroup: boolean;
+  tenantId?: string;
 }
 
 export interface Conversation {
