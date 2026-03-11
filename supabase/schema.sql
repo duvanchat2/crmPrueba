@@ -1,0 +1,88 @@
+-- Phase 1 foundation for crmPrueba
+-- Run in Supabase SQL editor
+
+create table if not exists public.tenants (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  contact_person text,
+  email text,
+  phone_number text,
+  address text,
+  plan text not null default 'basic' check (plan in ('basic','pro','golden')),
+  status text not null default 'trial' check (status in ('active','trial','suspended')),
+  logo_url text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text not null,
+  full_name text not null,
+  avatar_url text,
+  role text not null default 'agent' check (role in ('superadmin','admin','agent')),
+  tenant_id uuid references public.tenants(id) on delete set null,
+  phone text,
+  created_at timestamptz not null default now()
+);
+
+alter table public.tenants enable row level security;
+alter table public.profiles enable row level security;
+
+-- Superadmin can read all tenants/profiles
+create policy if not exists "superadmin_can_read_all_tenants"
+on public.tenants for select
+using (
+  exists (
+    select 1 from public.profiles p
+    where p.id = auth.uid() and p.role = 'superadmin'
+  )
+);
+
+create policy if not exists "tenant_members_can_read_their_tenant"
+on public.tenants for select
+using (
+  id in (
+    select p.tenant_id from public.profiles p where p.id = auth.uid()
+  )
+);
+
+create policy if not exists "superadmin_can_read_all_profiles"
+on public.profiles for select
+using (
+  exists (
+    select 1 from public.profiles me
+    where me.id = auth.uid() and me.role = 'superadmin'
+  )
+);
+
+create policy if not exists "tenant_members_can_read_profiles_in_tenant"
+on public.profiles for select
+using (
+  tenant_id in (
+    select me.tenant_id from public.profiles me where me.id = auth.uid()
+  )
+);
+
+-- Bootstrap trigger for profile creation
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+as $$
+begin
+  insert into public.profiles (id, email, full_name, role)
+  values (
+    new.id,
+    new.email,
+    coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email, '@', 1)),
+    coalesce(new.raw_user_meta_data->>'role', 'agent')
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute procedure public.handle_new_user();

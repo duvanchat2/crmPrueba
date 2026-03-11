@@ -12,9 +12,22 @@ View your app in AI Studio: https://ai.studio/apps/drive/1CpnStpVhKo6e_EhNBNVu_E
 
 **Prerequisites:**  Node.js
 
-
 1. Install dependencies:
    `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
+2. (Optional but recommended) Configure Supabase:
+   - Copy `.env.example` to `.env.local`
+   - Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
+   - Run `supabase/schema.sql` in your Supabase SQL editor
 3. Run the app:
    `npm run dev`
+
+## Current auth mode
+
+- If Supabase env vars are present, login uses **Supabase Auth + profiles**.
+- If not, app falls back to **mock users** from `constants.ts`.
+
+## Phase 1 backend files
+
+- `services/supabaseClient.ts`
+- `services/authService.ts`
+- `supabase/schema.sql`

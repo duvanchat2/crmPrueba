@@ -4,7 +4,7 @@ import { Mail, Lock, ArrowRight, ShieldCheck, UserCircle, Loader2, AlertCircle, 
 import { User } from '../types';
 
 interface LoginProps {
-  onLogin: (user: User) => void;
+  onLogin: (email: string, password: string) => Promise<{ error?: string; mode: 'supabase' | 'mock' }>;
   users: User[];
 }
 
@@ -14,23 +14,16 @@ const Login: React.FC<LoginProps> = ({ onLogin, users }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError('');
 
-    // Simulate network delay
-    setTimeout(() => {
-      const foundUser = users.find(u => u.email.toLowerCase() === email.toLowerCase() && u.password === password);
-      
-      if (foundUser) {
-        const { password: _, ...userWithoutPassword } = foundUser;
-        onLogin(userWithoutPassword as User);
-      } else {
-        setError('Credenciales inválidas. Verifica tu email y contraseña.');
-        setIsLoading(false);
-      }
-    }, 1200);
+    const result = await onLogin(email, password);
+    if (result.error) {
+      setError(result.error);
+      setIsLoading(false);
+    }
   };
 
   return (

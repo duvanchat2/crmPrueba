@@ -29,6 +29,8 @@ import Profile from './components/Profile';
 import Login from './components/Login';
 import { User, Tenant } from './types';
 import { MOCK_USERS, MOCK_TENANTS } from './constants';
+import { loginWithEmail, logout as authLogout } from './services/authService';
+import { hasSupabaseConfig, supabase } from './services/supabaseClient';
 
 export type View = 'dashboard' | 'inbox' | 'contacts' | 'reseller' | 'settings' | 'agents' | 'campaigns' | 'billing' | 'team' | 'documentation' | 'profile';
 
@@ -62,6 +64,35 @@ const App = () => {
     if (savedLogo) setPlatformLogo(savedLogo);
   }, []);
 
+  useEffect(() => {
+    const restoreSupabaseSession = async () => {
+      if (!hasSupabaseConfig || !supabase) return;
+      const { data } = await supabase.auth.getSession();
+      const sessionUser = data.session?.user;
+      if (!sessionUser) return;
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('id,full_name,email,avatar_url,role,tenant_id,phone')
+        .eq('id', sessionUser.id)
+        .single();
+
+      if (profile) {
+        setUser({
+          id: profile.id,
+          name: profile.full_name,
+          email: profile.email,
+          avatar: profile.avatar_url || 'https://api.dicebear.com/7.x/avataaars/svg?seed=user',
+          role: (profile.role as User['role']) || 'agent',
+          tenantId: profile.tenant_id || undefined,
+          phone: profile.phone || undefined,
+        });
+      }
+    };
+
+    restoreSupabaseSession();
+  }, []);
+
   // Update LocalStorage whenever DB changes
   const updateUsers = (newUsers: User[]) => {
     setDbUsers(newUsers);
@@ -83,12 +114,20 @@ const App = () => {
     localStorage.setItem('iads_platform_logo', newLogo);
   };
 
-  const handleLogin = (userData: User) => {
-    setUser(userData);
-    setCurrentView('inbox');
+  const handleLogin = async (email: string, password: string): Promise<{ error?: string; mode: 'supabase' | 'mock' }> => {
+    const result = await loginWithEmail(email, password);
+
+    if (result.user) {
+      setUser(result.user);
+      setCurrentView('inbox');
+      return { mode: result.mode };
+    }
+
+    return { error: result.error || 'No se pudo iniciar sesión.', mode: result.mode };
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await authLogout();
     setUser(null);
     setCurrentView('inbox');
     setIsSidebarOpen(false);
