@@ -25,9 +25,28 @@ export async function listContacts(currentUser: User): Promise<Contact[]> {
 
 export async function saveContact(contact: Contact, currentUser: User): Promise<Contact> {
   if (!hasSupabaseConfig || !supabase) return contact;
+
+  let tenantId = contact.tenantId || currentUser.tenantId || null;
+
+  // Superadmin may not have tenant_id assigned. Use first available tenant as fallback.
+  if (!tenantId) {
+    const { data: fallbackTenant } = await supabase
+      .from('tenants')
+      .select('id')
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .single();
+
+    tenantId = fallbackTenant?.id || null;
+  }
+
+  if (!tenantId) {
+    throw new Error('No hay tenant disponible para asociar el contacto. Crea un tenant primero.');
+  }
+
   const payload = {
     id: contact.id,
-    tenant_id: contact.tenantId || currentUser.tenantId || null,
+    tenant_id: tenantId,
     name: contact.name,
     phone_number: contact.phoneNumber,
     email: contact.email || null,
