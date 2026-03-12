@@ -3,7 +3,7 @@ import { MOCK_CONTACTS } from '../constants';
 import { Contact, User } from '../types';
 import { hasSupabaseConfig } from '../services/supabaseClient';
 import { deleteContact, listContacts, saveContact } from '../services/contactsService';
-import { Search, Plus, Filter, MoreHorizontal, MessageSquare, Trash2, Edit2, X, Phone, Mail, Building, Tag, User, Users } from 'lucide-react';
+import { Search, Plus, Filter, MoreHorizontal, MessageSquare, Trash2, Edit2, X, Phone, Mail, Building, Tag, User as UserIcon, Users } from 'lucide-react';
 
 const Contacts = ({ currentUser }: { currentUser: User }) => {
   // Convert object to array for the list
@@ -262,7 +262,7 @@ const Contacts = ({ currentUser }: { currentUser: User }) => {
                 <tr>
                     <td colSpan={5} className="px-6 py-12 text-center text-slate-500">
                         <div className="flex flex-col items-center">
-                            <User className="w-12 h-12 text-slate-300 mb-2" />
+                            <UserIcon className="w-12 h-12 text-slate-300 mb-2" />
                             <p>No contacts found matching your search.</p>
                         </div>
                     </td>
@@ -289,7 +289,7 @@ const Contacts = ({ currentUser }: { currentUser: User }) => {
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Full Name *</label>
                 <div className="relative">
-                    <User className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
+                    <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
                     <input 
                       type="text" 
                       value={formData.name}
