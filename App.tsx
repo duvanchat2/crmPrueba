@@ -238,7 +238,7 @@ const App = () => {
             <div className="mb-8">
               <p className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-4">Administración</p>
               <NavItem view="reseller" icon={Building2} label="Reseller Portal" hidden={!isSuperAdmin} />
-              <NavItem view="team" icon={UserPlus} label="Gestionar Equipo" hidden={!isAdmin} />
+              <NavItem view="team" icon={UserPlus} label="Gestionar Equipo" hidden={!(isAdmin || isSuperAdmin)} />
               <NavItem view="billing" icon={Box} label="Planes y Pagos" hidden={isSuperAdmin} />
               <NavItem view="settings" icon={Settings} label="Configuración" />
               <NavItem view="documentation" icon={BookOpen} label="Documentación" />
