@@ -3,9 +3,10 @@ import { MOCK_CONTACTS } from '../constants';
 import { Contact, User } from '../types';
 import { hasSupabaseConfig } from '../services/supabaseClient';
 import { deleteContact, listContacts, saveContact } from '../services/contactsService';
+import { ensureConversationForContact } from '../services/inboxService';
 import { Search, Plus, Filter, MoreHorizontal, MessageSquare, Trash2, Edit2, X, Phone, Mail, Building, Tag, User as UserIcon, Users } from 'lucide-react';
 
-const Contacts = ({ currentUser }: { currentUser: User }) => {
+const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: () => void }) => {
   // Convert object to array for the list
   const [contacts, setContacts] = useState<Contact[]>(Object.values(MOCK_CONTACTS));
   const [searchTerm, setSearchTerm] = useState('');
@@ -129,6 +130,18 @@ const Contacts = ({ currentUser }: { currentUser: User }) => {
     setFormData(initialFormState);
   };
 
+  const handleStartChat = async (contact: Contact) => {
+    try {
+      if (hasSupabaseConfig) {
+        await ensureConversationForContact(currentUser, contact.id);
+      }
+      onGoInbox?.();
+    } catch (e) {
+      console.error('Error creating/opening conversation', e);
+      alert('No se pudo abrir conversación para este contacto.');
+    }
+  };
+
   return (
     <div className="p-8 h-full overflow-y-auto">
       {/* Header */}
@@ -244,8 +257,8 @@ const Contacts = ({ currentUser }: { currentUser: User }) => {
                   </div>
                 </td>
                 <td className="px-6 py-4 text-right">
-                  <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Message">
+                  <div className="flex justify-end gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                    <button onClick={() => handleStartChat(contact)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Message">
                         <MessageSquare className="w-4 h-4" />
                     </button>
                     <button onClick={() => handleEdit(contact)} className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors" title="Edit">

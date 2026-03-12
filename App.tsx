@@ -309,7 +309,7 @@ const App = () => {
               onUpdateTenant={(t) => updateTenants(dbTenants.map(item => item.id === t.id ? t : item))}
             />
           )}
-          {currentView === 'contacts' && <Contacts currentUser={user} />}
+          {currentView === 'contacts' && <Contacts currentUser={user} onGoInbox={() => setCurrentView('inbox')} />}
           {currentView === 'campaigns' && <Campaigns />}
           {currentView === 'billing' && <Billing />}
           {currentView === 'documentation' && <Documentation />}

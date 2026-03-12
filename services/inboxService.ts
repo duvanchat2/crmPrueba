@@ -64,6 +64,54 @@ export async function listConversations(currentUser: User): Promise<Conversation
   }));
 }
 
+export async function ensureConversationForContact(currentUser: User, contactId: string): Promise<string> {
+  if (!hasSupabaseConfig || !supabase) return crypto.randomUUID();
+
+  const tenantId = currentUser.tenantId || null;
+  const query = supabase
+    .from('conversations')
+    .select('id')
+    .eq('contact_id', contactId)
+    .order('created_at', { ascending: false })
+    .limit(1);
+
+  const { data: existing, error: existingError } = tenantId
+    ? await query.eq('tenant_id', tenantId)
+    : await query;
+
+  if (existingError) throw existingError;
+  if (existing && existing.length > 0) return existing[0].id;
+
+  let resolvedTenant = tenantId;
+  if (!resolvedTenant) {
+    const { data: firstTenant } = await supabase
+      .from('tenants')
+      .select('id')
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .single();
+    resolvedTenant = firstTenant?.id || null;
+  }
+
+  if (!resolvedTenant) throw new Error('No hay tenant disponible para crear conversación.');
+
+  const { data: created, error: createError } = await supabase
+    .from('conversations')
+    .insert({
+      tenant_id: resolvedTenant,
+      contact_id: contactId,
+      channel: 'whatsapp',
+      status: 'open',
+      unread_count: 0,
+      last_message: '',
+    })
+    .select('id')
+    .single();
+
+  if (createError) throw createError;
+  return created.id;
+}
+
 export async function sendMessage(input: {
   conversationId: string;
   content: string;
