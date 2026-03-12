@@ -1,6 +1,8 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { User } from '../types';
+import { hasSupabaseConfig } from '../services/supabaseClient';
+import { createTeamUser, listTeamUsers, updateTeamUser } from '../services/profileService';
 import { 
   UserPlus, 
   Mail, 
@@ -23,12 +25,35 @@ interface Props {
 }
 
 const TeamManagement: React.FC<Props> = ({ currentUser, users, onUpdateUsers }) => {
-  // Filter only users belonging to the current agency
-  const agencyUsers = users.filter(u => u.tenantId === currentUser.tenantId);
+  const [teamUsers, setTeamUsers] = useState<User[]>(
+    users.filter(u => u.tenantId === currentUser.tenantId),
+  );
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const load = async () => {
+      if (!hasSupabaseConfig) {
+        setTeamUsers(users.filter(u => u.tenantId === currentUser.tenantId));
+        return;
+      }
+
+      try {
+        const rows = await listTeamUsers(currentUser);
+        setTeamUsers(
+          currentUser.role === 'superadmin'
+            ? rows
+            : rows.filter((u) => u.tenantId === currentUser.tenantId),
+        );
+      } catch (e) {
+        console.error('Error loading team users from Supabase', e);
+      }
+    };
+
+    load();
+  }, [currentUser.id, users.length]);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -63,7 +88,7 @@ const TeamManagement: React.FC<Props> = ({ currentUser, users, onUpdateUsers }) 
     setIsModalOpen(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const newErrors: Record<string, string> = {};
     if (!formData.name) newErrors.name = 'Obligatorio';
     if (!validateEmail(formData.email)) newErrors.email = 'Email inválido';
@@ -74,27 +99,64 @@ const TeamManagement: React.FC<Props> = ({ currentUser, users, onUpdateUsers }) 
       return;
     }
 
-    if (editingUser) {
-      onUpdateUsers(users.map(u => u.id === editingUser.id ? { ...u, ...formData } : u));
-    } else {
-      const newUser: User = {
-        id: 'u-' + Date.now(),
-        ...formData,
-        avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${formData.name}`,
-        tenantId: currentUser.tenantId
-      };
-      onUpdateUsers([...users, newUser]);
+    try {
+      if (hasSupabaseConfig) {
+        if (editingUser) {
+          const updated = await updateTeamUser({
+            ...editingUser,
+            name: formData.name,
+            role: formData.role,
+          });
+          setTeamUsers(teamUsers.map((u) => (u.id === editingUser.id ? updated : u)));
+        } else {
+          const created = await createTeamUser({
+            name: formData.name,
+            email: formData.email,
+            password: formData.password,
+            role: formData.role,
+            tenantId: currentUser.tenantId,
+          });
+          setTeamUsers([...teamUsers, created]);
+        }
+      } else {
+        if (editingUser) {
+          const updatedUsers = users.map(u => u.id === editingUser.id ? { ...u, ...formData } : u);
+          onUpdateUsers(updatedUsers);
+          setTeamUsers(updatedUsers.filter(u => u.tenantId === currentUser.tenantId));
+        } else {
+          const newUser: User = {
+            id: 'u-' + Date.now(),
+            ...formData,
+            avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${formData.name}`,
+            tenantId: currentUser.tenantId,
+          };
+          const updatedUsers = [...users, newUser];
+          onUpdateUsers(updatedUsers);
+          setTeamUsers(updatedUsers.filter(u => u.tenantId === currentUser.tenantId));
+        }
+      }
+
+      setIsModalOpen(false);
+    } catch (e: any) {
+      alert(e?.message || 'No se pudo guardar el usuario.');
     }
-    setIsModalOpen(false);
   };
 
   const handleDelete = (id: string) => {
     if (id === currentUser.id) {
-        alert("No puedes eliminarte a ti mismo.");
-        return;
+      alert("No puedes eliminarte a ti mismo.");
+      return;
     }
+
+    if (hasSupabaseConfig) {
+      alert('Para seguridad, la baja de usuarios se hace desde Supabase Auth por ahora.');
+      return;
+    }
+
     if (confirm('¿Estás seguro de que deseas eliminar este miembro del equipo?')) {
-      onUpdateUsers(users.filter(u => u.id !== id));
+      const updatedUsers = users.filter(u => u.id !== id);
+      onUpdateUsers(updatedUsers);
+      setTeamUsers(updatedUsers.filter(u => u.tenantId === currentUser.tenantId));
     }
   };
 
@@ -125,7 +187,7 @@ const TeamManagement: React.FC<Props> = ({ currentUser, users, onUpdateUsers }) 
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
-            {agencyUsers.map((user) => (
+            {teamUsers.map((user) => (
               <tr key={user.id} className="hover:bg-blue-50/30 transition-colors group">
                 <td className="px-8 py-5">
                   <div className="flex items-center gap-4">
@@ -156,7 +218,7 @@ const TeamManagement: React.FC<Props> = ({ currentUser, users, onUpdateUsers }) 
           </tbody>
         </table>
         
-        {agencyUsers.length === 0 && (
+        {teamUsers.length === 0 && (
           <div className="p-20 text-center">
             <Users className="w-16 h-16 text-slate-200 mx-auto mb-4" />
             <p className="text-slate-500 font-bold">No hay miembros registrados.</p>

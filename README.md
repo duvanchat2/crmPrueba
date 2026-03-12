@@ -39,3 +39,4 @@ View your app in AI Studio: https://ai.studio/apps/drive/1CpnStpVhKo6e_EhNBNVu_E
 - Login/session via Supabase Auth (with mock fallback)
 - Tenants list sync (read + upsert)
 - Contacts module CRUD (read/create/update/delete)
+- Team Management connected to `profiles` (list/edit/create user via Auth signup flow)

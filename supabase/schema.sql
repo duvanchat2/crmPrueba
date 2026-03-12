@@ -66,6 +66,36 @@ using (
   )
 );
 
+create policy if not exists "superadmin_can_update_all_profiles"
+on public.profiles for update
+using (
+  exists (
+    select 1 from public.profiles me
+    where me.id = auth.uid() and me.role = 'superadmin'
+  )
+)
+with check (
+  exists (
+    select 1 from public.profiles me
+    where me.id = auth.uid() and me.role = 'superadmin'
+  )
+);
+
+create policy if not exists "admin_can_update_profiles_in_tenant"
+on public.profiles for update
+using (
+  exists (
+    select 1 from public.profiles me
+    where me.id = auth.uid() and me.role = 'admin' and me.tenant_id = profiles.tenant_id
+  )
+)
+with check (
+  exists (
+    select 1 from public.profiles me
+    where me.id = auth.uid() and me.role = 'admin' and me.tenant_id = profiles.tenant_id
+  )
+);
+
 create policy if not exists "superadmin_can_manage_tenants"
 on public.tenants for all
 using (
