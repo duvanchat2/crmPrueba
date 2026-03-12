@@ -37,7 +37,8 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
         if (Object.keys(contactRows).length) setContactsMap(contactRows);
         if (convRows.length) {
           setConversations(convRows);
-          if (!selectedConvId) setSelectedConvId(convRows[0].id);
+          const stillExists = convRows.some((c) => c.id === selectedConvId);
+          setSelectedConvId(stillExists ? selectedConvId : convRows[0].id);
         }
       } catch (e) {
         console.error('Error loading inbox from Supabase', e);
@@ -132,28 +133,33 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
       aiAgentId: draftAgentId || undefined,
     };
 
-    const newMessage = hasSupabaseConfig
-      ? await sendMessage({
-          conversationId: selectedConvId,
-          content: inputText,
-          aiAgentId: draftAgentId || undefined,
-        })
-      : fallbackMessage;
+    try {
+      const newMessage = hasSupabaseConfig
+        ? await sendMessage({
+            conversationId: selectedConvId,
+            content: inputText,
+            aiAgentId: draftAgentId || undefined,
+          })
+        : fallbackMessage;
 
-    setConversations(prev => prev.map(c => {
-      if (c.id === selectedConvId) {
-        return {
-          ...c,
-          messages: [...c.messages, newMessage],
-          lastMessage: inputText,
-          lastMessageTime: 'Now'
-        };
-      }
-      return c;
-    }));
+      setConversations(prev => prev.map(c => {
+        if (c.id === selectedConvId) {
+          return {
+            ...c,
+            messages: [...c.messages, newMessage],
+            lastMessage: inputText,
+            lastMessageTime: 'Now'
+          };
+        }
+        return c;
+      }));
 
-    setInputText('');
-    setDraftAgentId(null);
+      setInputText('');
+      setDraftAgentId(null);
+    } catch (e: any) {
+      console.error('Error sending message', e);
+      alert(e?.message || 'No se pudo enviar el mensaje. Revisa políticas RLS de messages/conversations.');
+    }
   };
 
   const generateAIResponse = async () => {
