@@ -289,7 +289,7 @@ const App = () => {
         </div>
 
         <div className="flex-1 overflow-hidden relative">
-          {currentView === 'inbox' && <Inbox />}
+          {currentView === 'inbox' && <Inbox currentUser={user} />}
           {currentView === 'dashboard' && <Dashboard />}
           {currentView === 'reseller' && (isSuperAdmin ? (
             <ResellerPortal

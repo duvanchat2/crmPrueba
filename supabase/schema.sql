@@ -148,6 +148,79 @@ with check (
   )
 );
 
+create table if not exists public.conversations (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references public.tenants(id) on delete cascade,
+  contact_id uuid not null references public.contacts(id) on delete cascade,
+  channel text not null default 'whatsapp',
+  status text not null default 'open' check (status in ('open','snoozed','resolved')),
+  unread_count int not null default 0,
+  last_message text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.messages (
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references public.conversations(id) on delete cascade,
+  sender_id text not null,
+  content text not null,
+  type text not null default 'text',
+  status text not null default 'sent',
+  ai_agent_id text,
+  is_auto_replied boolean not null default false,
+  scheduled_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+alter table public.conversations enable row level security;
+alter table public.messages enable row level security;
+
+create policy if not exists "tenant_members_can_read_conversations"
+on public.conversations for select
+using (
+  tenant_id in (
+    select p.tenant_id from public.profiles p where p.id = auth.uid()
+  )
+);
+
+create policy if not exists "tenant_members_can_manage_conversations"
+on public.conversations for all
+using (
+  tenant_id in (
+    select p.tenant_id from public.profiles p where p.id = auth.uid()
+  )
+)
+with check (
+  tenant_id in (
+    select p.tenant_id from public.profiles p where p.id = auth.uid()
+  )
+);
+
+create policy if not exists "tenant_members_can_read_messages"
+on public.messages for select
+using (
+  conversation_id in (
+    select c.id from public.conversations c
+    where c.tenant_id in (select p.tenant_id from public.profiles p where p.id = auth.uid())
+  )
+);
+
+create policy if not exists "tenant_members_can_manage_messages"
+on public.messages for all
+using (
+  conversation_id in (
+    select c.id from public.conversations c
+    where c.tenant_id in (select p.tenant_id from public.profiles p where p.id = auth.uid())
+  )
+)
+with check (
+  conversation_id in (
+    select c.id from public.conversations c
+    where c.tenant_id in (select p.tenant_id from public.profiles p where p.id = auth.uid())
+  )
+);
+
 -- Bootstrap trigger for profile creation
 create or replace function public.handle_new_user()
 returns trigger

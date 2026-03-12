@@ -1,12 +1,16 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { MOCK_CONVERSATIONS, MOCK_CONTACTS, MOCK_AGENTS } from '../constants';
-import { Conversation, Message, AiAgent } from '../types';
+import { Conversation, Message, AiAgent, User, Contact } from '../types';
+import { hasSupabaseConfig } from '../services/supabaseClient';
+import { listConversations, sendMessage } from '../services/inboxService';
+import { listContactsMap } from '../services/contactLookupService';
 import { Search, Send, Paperclip, Smile, Phone, CheckCheck, Sparkles, Bot, X, Clock, AlertCircle, Cpu, Loader2 } from 'lucide-react';
 import { getSmartReply, analyzeSentiment } from '../services/geminiService';
 
-const Inbox = () => {
+const Inbox = ({ currentUser }: { currentUser: User }) => {
   const [conversations, setConversations] = useState<Conversation[]>(MOCK_CONVERSATIONS);
+  const [contactsMap, setContactsMap] = useState<Record<string, Contact>>(MOCK_CONTACTS);
   const [selectedConvId, setSelectedConvId] = useState<string | null>(MOCK_CONVERSATIONS[0].id);
   const [inputText, setInputText] = useState('');
   const [isAiLoading, setIsAiLoading] = useState(false);
@@ -21,8 +25,30 @@ const Inbox = () => {
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    const loadInbox = async () => {
+      if (!hasSupabaseConfig) return;
+      try {
+        const [convRows, contactRows] = await Promise.all([
+          listConversations(currentUser),
+          listContactsMap(currentUser),
+        ]);
+
+        if (Object.keys(contactRows).length) setContactsMap(contactRows);
+        if (convRows.length) {
+          setConversations(convRows);
+          if (!selectedConvId) setSelectedConvId(convRows[0].id);
+        }
+      } catch (e) {
+        console.error('Error loading inbox from Supabase', e);
+      }
+    };
+
+    loadInbox();
+  }, [currentUser.id]);
+
   const selectedConversation = conversations.find(c => c.id === selectedConvId);
-  const selectedContact = selectedConversation ? MOCK_CONTACTS[selectedConversation.contactId] : null;
+  const selectedContact = selectedConversation ? contactsMap[selectedConversation.contactId] : null;
   const activeAgent = MOCK_AGENTS.find(a => a.id === selectedAgentId);
   const draftAgent = draftAgentId ? MOCK_AGENTS.find(a => a.id === draftAgentId) : null;
 
@@ -51,14 +77,14 @@ const Inbox = () => {
     // Simulate thinking delay
     await new Promise(resolve => setTimeout(resolve, 3000));
     
-    const contact = MOCK_CONTACTS[conv.contactId];
+    const contact = contactsMap[conv.contactId];
     const suggestion = await getSmartReply(
         conv.messages, 
-        contact.notes, 
+        contact?.notes || '', 
         agent.systemInstruction
     );
 
-    const autoMessage: Message = {
+    const fallbackAutoMessage: Message = {
         id: 'auto-' + Date.now(),
         content: suggestion,
         senderId: 'me',
@@ -68,6 +94,15 @@ const Inbox = () => {
         aiAgentId: agent.id,
         isAutoReplied: true
     };
+
+    const autoMessage = hasSupabaseConfig
+      ? await sendMessage({
+          conversationId: conv.id,
+          content: suggestion,
+          aiAgentId: agent.id,
+          isAutoReplied: true,
+        })
+      : fallbackAutoMessage;
 
     setConversations(prev => prev.map(c => {
         if (c.id === conv.id) {
@@ -84,18 +119,26 @@ const Inbox = () => {
     setIsAutoTyping(false);
   };
 
-  const handleSendMessage = () => {
+  const handleSendMessage = async () => {
     if (!inputText.trim() || !selectedConvId) return;
 
-    const newMessage: Message = {
+    const fallbackMessage: Message = {
       id: Date.now().toString(),
       content: inputText,
       senderId: 'me',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       type: 'text',
       status: 'sent',
-      aiAgentId: draftAgentId || undefined
+      aiAgentId: draftAgentId || undefined,
     };
+
+    const newMessage = hasSupabaseConfig
+      ? await sendMessage({
+          conversationId: selectedConvId,
+          content: inputText,
+          aiAgentId: draftAgentId || undefined,
+        })
+      : fallbackMessage;
 
     setConversations(prev => prev.map(c => {
       if (c.id === selectedConvId) {
@@ -172,7 +215,8 @@ const Inbox = () => {
         
         <div className="flex-1 overflow-y-auto">
             {conversations.map(conv => {
-                const contact = MOCK_CONTACTS[conv.contactId];
+                const contact = contactsMap[conv.contactId];
+                if (!contact) return null;
                 return (
                     <div 
                         key={conv.id}
