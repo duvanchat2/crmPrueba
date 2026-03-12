@@ -122,6 +122,8 @@ create table if not exists public.contacts (
   notes text not null default '',
   company text,
   is_group boolean not null default false,
+  lead_stage text not null default 'new',
+  last_contact_at timestamptz,
   created_at timestamptz not null default now()
 );
 

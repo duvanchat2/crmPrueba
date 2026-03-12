@@ -12,6 +12,8 @@ const toContact = (row: any): Contact => ({
   company: row.company || undefined,
   isGroup: !!row.is_group,
   tenantId: row.tenant_id || undefined,
+  leadStage: row.lead_stage || 'new',
+  lastContactAt: row.last_contact_at || undefined,
 });
 
 export async function listContacts(currentUser: User): Promise<Contact[]> {
@@ -55,6 +57,8 @@ export async function saveContact(contact: Contact, currentUser: User): Promise<
     notes: contact.notes || '',
     company: contact.company || null,
     is_group: contact.isGroup,
+    lead_stage: contact.leadStage || 'new',
+    last_contact_at: contact.lastContactAt || null,
   };
 
   const { data, error } = await supabase.from('contacts').upsert(payload, { onConflict: 'id' }).select('*').single();

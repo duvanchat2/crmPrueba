@@ -22,6 +22,8 @@ export interface Message {
   scheduledAt?: string;
 }
 
+export type LeadStage = 'new' | 'contacted' | 'qualified' | 'proposal' | 'closed_won' | 'closed_lost';
+
 export interface Contact {
   id: string;
   name: string;
@@ -33,6 +35,8 @@ export interface Contact {
   company?: string;
   isGroup: boolean;
   tenantId?: string;
+  leadStage?: LeadStage;
+  lastContactAt?: string;
 }
 
 export interface Conversation {

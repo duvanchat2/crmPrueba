@@ -22,6 +22,8 @@ export async function listContactsMap(currentUser: User): Promise<Record<string,
       company: row.company || undefined,
       isGroup: !!row.is_group,
       tenantId: row.tenant_id || undefined,
+      leadStage: row.lead_stage || 'new',
+      lastContactAt: row.last_contact_at || undefined,
     };
   });
 

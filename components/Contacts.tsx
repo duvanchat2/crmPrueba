@@ -3,8 +3,9 @@ import { MOCK_CONTACTS } from '../constants';
 import { Contact, User } from '../types';
 import { hasSupabaseConfig } from '../services/supabaseClient';
 import { deleteContact, listContacts, saveContact } from '../services/contactsService';
-import { ensureConversationForContact } from '../services/inboxService';
-import { Search, Plus, Filter, MoreHorizontal, MessageSquare, Trash2, Edit2, X, Phone, Mail, Building, Tag, User as UserIcon, Users } from 'lucide-react';
+import { ensureConversationForContact, sendMessage } from '../services/inboxService';
+import { getFollowUpSuggestion, isFollowUpDue, stageToLabel } from '../services/leadAutomationService';
+import { Search, Plus, Filter, MessageSquare, Trash2, Edit2, X, Phone, Mail, Building, Tag, User as UserIcon, Users, Sparkles, Send } from 'lucide-react';
 
 const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: () => void }) => {
   // Convert object to array for the list
@@ -38,7 +39,8 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
     company: '',
     tags: '',
     notes: '',
-    isGroup: false
+    isGroup: false,
+    leadStage: 'new' as const,
   };
   const [formData, setFormData] = useState(initialFormState);
 
@@ -63,7 +65,8 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
       company: contact.company || '',
       tags: contact.tags.join(', '),
       notes: contact.notes,
-      isGroup: contact.isGroup
+      isGroup: contact.isGroup,
+      leadStage: (contact.leadStage || 'new') as any,
     });
     setIsModalOpen(true);
   };
@@ -142,6 +145,24 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
     }
   };
 
+  const handleSendFollowUp = async (contact: Contact) => {
+    try {
+      const suggestion = getFollowUpSuggestion(contact);
+      const conversationId = await ensureConversationForContact(currentUser, contact.id);
+      await sendMessage({ conversationId, content: suggestion, isAutoReplied: true });
+
+      const updated = { ...contact, lastContactAt: new Date().toISOString() };
+      const saved = hasSupabaseConfig ? await saveContact(updated, currentUser) : updated;
+      setContacts((prev) => prev.map((c) => (c.id === contact.id ? saved : c)));
+
+      alert('Follow-up enviado ✅');
+      onGoInbox?.();
+    } catch (e) {
+      console.error('Error sending follow-up', e);
+      alert('No se pudo enviar follow-up.');
+    }
+  };
+
   return (
     <div className="p-8 h-full overflow-y-auto">
       {/* Header */}
@@ -200,6 +221,7 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
               <th className="px-6 py-4">Name / Group</th>
               <th className="px-6 py-4">Contact Info</th>
               <th className="px-6 py-4">Company</th>
+              <th className="px-6 py-4">Pipeline</th>
               <th className="px-6 py-4">Tags</th>
               <th className="px-6 py-4 text-right">Actions</th>
             </tr>
@@ -248,6 +270,16 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
                    )}
                 </td>
                 <td className="px-6 py-4">
+                  <div className="flex flex-col gap-1">
+                    <span className="inline-flex items-center w-fit px-2 py-0.5 rounded text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                      {stageToLabel(contact.leadStage)}
+                    </span>
+                    {isFollowUpDue(contact) && (
+                      <span className="text-[10px] font-bold text-amber-600">Follow-up pendiente</span>
+                    )}
+                  </div>
+                </td>
+                <td className="px-6 py-4">
                   <div className="flex flex-wrap gap-1">
                     {contact.tags.map(tag => (
                       <span key={tag} className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
@@ -261,6 +293,9 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
                     <button onClick={() => handleStartChat(contact)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Message">
                         <MessageSquare className="w-4 h-4" />
                     </button>
+                    <button onClick={() => handleSendFollowUp(contact)} className="p-2 text-purple-600 hover:bg-purple-50 rounded-lg transition-colors" title="Enviar follow-up sugerido">
+                        <Send className="w-4 h-4" />
+                    </button>
                     <button onClick={() => handleEdit(contact)} className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors" title="Edit">
                         <Edit2 className="w-4 h-4" />
                     </button>
@@ -273,7 +308,7 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
             ))}
             {filteredContacts.length === 0 && (
                 <tr>
-                    <td colSpan={5} className="px-6 py-12 text-center text-slate-500">
+                    <td colSpan={6} className="px-6 py-12 text-center text-slate-500">
                         <div className="flex flex-col items-center">
                             <UserIcon className="w-12 h-12 text-slate-300 mb-2" />
                             <p>No contacts found matching your search.</p>
@@ -368,6 +403,22 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
                       placeholder="vip, lead, support"
                     />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Etapa del pipeline</label>
+                <select
+                  value={formData.leadStage}
+                  onChange={(e) => setFormData({ ...formData, leadStage: e.target.value as any })}
+                  className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                >
+                  <option value="new">Nuevo</option>
+                  <option value="contacted">Contactado</option>
+                  <option value="qualified">Calificado</option>
+                  <option value="proposal">Propuesta enviada</option>
+                  <option value="closed_won">Cerrado ganado</option>
+                  <option value="closed_lost">Cerrado perdido</option>
+                </select>
               </div>
 
               <div>

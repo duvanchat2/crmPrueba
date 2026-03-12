@@ -41,3 +41,4 @@ View your app in AI Studio: https://ai.studio/apps/drive/1CpnStpVhKo6e_EhNBNVu_E
 - Contacts module CRUD (read/create/update/delete)
 - Team Management connected to `profiles` (list/edit/create user via Auth signup flow)
 - Inbox connected to Supabase `conversations` + `messages` (read/send with mock fallback)
+- Lead pipeline fields on contacts (`lead_stage`, `last_contact_at`) + follow-up suggested send action from Contacts
