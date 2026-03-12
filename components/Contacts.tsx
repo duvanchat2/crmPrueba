@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { MOCK_CONTACTS } from '../constants';
-import { Contact, User } from '../types';
+import { Contact, LeadStage, User } from '../types';
 import { hasSupabaseConfig } from '../services/supabaseClient';
 import { deleteContact, listContacts, saveContact } from '../services/contactsService';
 import { ensureConversationForContact, sendMessage } from '../services/inboxService';
 import { getFollowUpSuggestion, isFollowUpDue, stageToLabel } from '../services/leadAutomationService';
+import PipelineBoard from './PipelineBoard';
 import { Search, Plus, Filter, MessageSquare, Trash2, Edit2, X, Phone, Mail, Building, Tag, User as UserIcon, Users, Sparkles, Send } from 'lucide-react';
 
 const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: () => void }) => {
@@ -13,6 +14,7 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [viewMode, setViewMode] = useState<'table' | 'board'>('table');
 
   useEffect(() => {
     const load = async () => {
@@ -165,6 +167,17 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
     }
   };
 
+  const handleStageChange = async (contact: Contact, stage: LeadStage) => {
+    try {
+      const updated: Contact = { ...contact, leadStage: stage };
+      const saved = hasSupabaseConfig ? await saveContact(updated, currentUser) : updated;
+      setContacts((prev) => prev.map((c) => (c.id === contact.id ? saved : c)));
+    } catch (e) {
+      console.error('Error updating stage', e);
+      alert('No se pudo actualizar etapa del pipeline.');
+    }
+  };
+
   return (
     <div className="p-8 h-full overflow-y-auto">
       {/* Header */}
@@ -173,13 +186,27 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
           <h1 className="text-2xl font-bold text-slate-800">Contacts</h1>
           <p className="text-slate-500">Manage your customers, leads, and groups.</p>
         </div>
-        <button 
-          onClick={() => setIsModalOpen(true)}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 font-medium transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          Add Contact
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setViewMode('table')}
+            className={`px-3 py-2 rounded-lg text-sm border ${viewMode === 'table' ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200'}`}
+          >
+            Tabla
+          </button>
+          <button
+            onClick={() => setViewMode('board')}
+            className={`px-3 py-2 rounded-lg text-sm border ${viewMode === 'board' ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200'}`}
+          >
+            Tablero
+          </button>
+          <button 
+            onClick={() => setIsModalOpen(true)}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 font-medium transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            Add Contact
+          </button>
+        </div>
       </div>
 
       <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6">
@@ -240,112 +267,119 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
         </div>
       </div>
 
-      {/* Contacts Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <table className="w-full text-left border-collapse">
-          <thead className="bg-slate-50 text-slate-500 text-xs font-semibold uppercase tracking-wider">
-            <tr>
-              <th className="px-6 py-4">Name / Group</th>
-              <th className="px-6 py-4">Contact Info</th>
-              <th className="px-6 py-4">Company</th>
-              <th className="px-6 py-4">Pipeline</th>
-              <th className="px-6 py-4">Tags</th>
-              <th className="px-6 py-4 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {filteredContacts.map((contact) => (
-              <tr key={contact.id} className="hover:bg-slate-50 transition-colors group">
-                <td className="px-6 py-4">
-                  <div className="flex items-center gap-3">
-                    <div className="relative">
-                        <img src={contact.avatar} alt={contact.name} className="w-10 h-10 rounded-full object-cover border border-slate-100" />
-                        {contact.isGroup && (
-                            <div className="absolute -bottom-1 -right-1 bg-purple-100 text-purple-600 rounded-full p-0.5 border border-white" title="Group Chat">
-                                <Users className="w-3 h-3" />
-                            </div>
-                        )}
-                    </div>
-                    <div>
-                      <div className="font-medium text-slate-900">{contact.name}</div>
-                      <div className="text-xs text-slate-400">{contact.isGroup ? 'Group Chat' : 'Individual'}</div>
-                    </div>
-                  </div>
-                </td>
-                <td className="px-6 py-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-sm text-slate-600">
-                      <Phone className="w-3 h-3 text-slate-400" />
-                      {contact.phoneNumber}
-                    </div>
-                    {contact.email && (
-                      <div className="flex items-center gap-2 text-sm text-slate-600">
-                        <Mail className="w-3 h-3 text-slate-400" />
-                        {contact.email}
-                      </div>
-                    )}
-                  </div>
-                </td>
-                <td className="px-6 py-4">
-                   {contact.company ? (
-                       <div className="flex items-center gap-2 text-sm text-slate-700">
-                           <Building className="w-3 h-3 text-slate-400" />
-                           {contact.company}
-                       </div>
-                   ) : (
-                       <span className="text-xs text-slate-400 italic">--</span>
-                   )}
-                </td>
-                <td className="px-6 py-4">
-                  <div className="flex flex-col gap-1">
-                    <span className="inline-flex items-center w-fit px-2 py-0.5 rounded text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                      {stageToLabel(contact.leadStage)}
-                    </span>
-                    {isFollowUpDue(contact) && (
-                      <span className="text-[10px] font-bold text-amber-600">Follow-up pendiente</span>
-                    )}
-                  </div>
-                </td>
-                <td className="px-6 py-4">
-                  <div className="flex flex-wrap gap-1">
-                    {contact.tags.map(tag => (
-                      <span key={tag} className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                </td>
-                <td className="px-6 py-4 text-right">
-                  <div className="flex justify-end gap-2 opacity-100 transition-opacity">
-                    <button onClick={() => handleStartChat(contact)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Message">
-                        <MessageSquare className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => handleSendFollowUp(contact)} className="p-2 text-purple-600 hover:bg-purple-50 rounded-lg transition-colors" title="Enviar follow-up sugerido">
-                        <Send className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => handleEdit(contact)} className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors" title="Edit">
-                        <Edit2 className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => handleDelete(contact.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors" title="Delete">
-                        <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </td>
+      {viewMode === 'board' ? (
+        <PipelineBoard
+          contacts={filteredContacts}
+          onStageChange={handleStageChange}
+          onSendFollowUp={handleSendFollowUp}
+        />
+      ) : (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-slate-50 text-slate-500 text-xs font-semibold uppercase tracking-wider">
+              <tr>
+                <th className="px-6 py-4">Name / Group</th>
+                <th className="px-6 py-4">Contact Info</th>
+                <th className="px-6 py-4">Company</th>
+                <th className="px-6 py-4">Pipeline</th>
+                <th className="px-6 py-4">Tags</th>
+                <th className="px-6 py-4 text-right">Actions</th>
               </tr>
-            ))}
-            {filteredContacts.length === 0 && (
-                <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center text-slate-500">
-                        <div className="flex flex-col items-center">
-                            <UserIcon className="w-12 h-12 text-slate-300 mb-2" />
-                            <p>No contacts found matching your search.</p>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredContacts.map((contact) => (
+                <tr key={contact.id} className="hover:bg-slate-50 transition-colors group">
+                  <td className="px-6 py-4">
+                    <div className="flex items-center gap-3">
+                      <div className="relative">
+                          <img src={contact.avatar} alt={contact.name} className="w-10 h-10 rounded-full object-cover border border-slate-100" />
+                          {contact.isGroup && (
+                              <div className="absolute -bottom-1 -right-1 bg-purple-100 text-purple-600 rounded-full p-0.5 border border-white" title="Group Chat">
+                                  <Users className="w-3 h-3" />
+                              </div>
+                          )}
+                      </div>
+                      <div>
+                        <div className="font-medium text-slate-900">{contact.name}</div>
+                        <div className="text-xs text-slate-400">{contact.isGroup ? 'Group Chat' : 'Individual'}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 text-sm text-slate-600">
+                        <Phone className="w-3 h-3 text-slate-400" />
+                        {contact.phoneNumber}
+                      </div>
+                      {contact.email && (
+                        <div className="flex items-center gap-2 text-sm text-slate-600">
+                          <Mail className="w-3 h-3 text-slate-400" />
+                          {contact.email}
                         </div>
-                    </td>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4">
+                     {contact.company ? (
+                         <div className="flex items-center gap-2 text-sm text-slate-700">
+                             <Building className="w-3 h-3 text-slate-400" />
+                             {contact.company}
+                         </div>
+                     ) : (
+                         <span className="text-xs text-slate-400 italic">--</span>
+                     )}
+                  </td>
+                  <td className="px-6 py-4">
+                    <div className="flex flex-col gap-1">
+                      <span className="inline-flex items-center w-fit px-2 py-0.5 rounded text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                        {stageToLabel(contact.leadStage)}
+                      </span>
+                      {isFollowUpDue(contact) && (
+                        <span className="text-[10px] font-bold text-amber-600">Follow-up pendiente</span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4">
+                    <div className="flex flex-wrap gap-1">
+                      {contact.tags.map(tag => (
+                        <span key={tag} className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 text-right">
+                    <div className="flex justify-end gap-2 opacity-100 transition-opacity">
+                      <button onClick={() => handleStartChat(contact)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Message">
+                          <MessageSquare className="w-4 h-4" />
+                      </button>
+                      <button onClick={() => handleSendFollowUp(contact)} className="p-2 text-purple-600 hover:bg-purple-50 rounded-lg transition-colors" title="Enviar follow-up sugerido">
+                          <Send className="w-4 h-4" />
+                      </button>
+                      <button onClick={() => handleEdit(contact)} className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors" title="Edit">
+                          <Edit2 className="w-4 h-4" />
+                      </button>
+                      <button onClick={() => handleDelete(contact.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors" title="Delete">
+                          <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </td>
                 </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+              ))}
+              {filteredContacts.length === 0 && (
+                  <tr>
+                      <td colSpan={6} className="px-6 py-12 text-center text-slate-500">
+                          <div className="flex flex-col items-center">
+                              <UserIcon className="w-12 h-12 text-slate-300 mb-2" />
+                              <p>No contacts found matching your search.</p>
+                          </div>
+                      </td>
+                  </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {/* Add/Edit Modal */}
       {isModalOpen && (
