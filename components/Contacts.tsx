@@ -47,6 +47,8 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
   // Extract unique tags for filter
   const allTags = Array.from(new Set(contacts.flatMap(c => c.tags)));
 
+  const dueContacts = contacts.filter(isFollowUpDue);
+
   // Filter Logic
   const filteredContacts = contacts.filter(contact => {
     const matchesSearch = contact.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -179,6 +181,29 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
           Add Contact
         </button>
       </div>
+
+      {dueContacts.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6">
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <div className="flex items-center gap-2 text-amber-800 font-semibold">
+              <Sparkles className="w-4 h-4" />
+              Seguimientos pendientes hoy: {dueContacts.length}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {dueContacts.slice(0, 8).map((c) => (
+              <button
+                key={c.id}
+                onClick={() => handleSendFollowUp(c)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-white border border-amber-300 text-amber-900 hover:bg-amber-100"
+              >
+                <Send className="w-3 h-3" />
+                {c.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Filters & Toolbar */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-6 flex flex-col md:flex-row gap-4 justify-between items-center">
