@@ -301,7 +301,7 @@ const App = () => {
               onUpdatePlatformLogo={updatePlatformLogo}
             />
           ) : <Dashboard />)}
-          {currentView === 'agents' && <AiAgents />}
+          {currentView === 'agents' && <AiAgents currentUser={user} />}
           {currentView === 'settings' && (
             <IntegrationSettings
               onNavigateDocs={() => setCurrentView('documentation')}

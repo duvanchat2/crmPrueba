@@ -223,6 +223,42 @@ with check (
   )
 );
 
+create table if not exists public.ai_agents (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references public.tenants(id) on delete cascade,
+  name text not null,
+  role text not null,
+  description text,
+  system_instruction text not null,
+  avatar_url text,
+  is_active boolean not null default true,
+  is_auto_reply_enabled boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+alter table public.ai_agents enable row level security;
+
+create policy if not exists "tenant_members_can_read_ai_agents"
+on public.ai_agents for select
+using (
+  tenant_id in (
+    select p.tenant_id from public.profiles p where p.id = auth.uid()
+  )
+);
+
+create policy if not exists "tenant_members_can_manage_ai_agents"
+on public.ai_agents for all
+using (
+  tenant_id in (
+    select p.tenant_id from public.profiles p where p.id = auth.uid()
+  )
+)
+with check (
+  tenant_id in (
+    select p.tenant_id from public.profiles p where p.id = auth.uid()
+  )
+);
+
 -- Bootstrap trigger for profile creation
 create or replace function public.handle_new_user()
 returns trigger

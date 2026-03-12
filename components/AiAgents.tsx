@@ -1,15 +1,30 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MOCK_AGENTS } from '../constants';
-import { AiAgent } from '../types';
+import { AiAgent, User } from '../types';
+import { hasSupabaseConfig } from '../services/supabaseClient';
+import { createAgent, deleteAgent, listAgents, updateAgent } from '../services/agentsService';
 import { Bot, Plus, Power, Trash2, X, Zap, Activity, Cpu } from 'lucide-react';
 
-const AiAgents = () => {
+const AiAgents = ({ currentUser }: { currentUser: User }) => {
   const [agents, setAgents] = useState<AiAgent[]>(MOCK_AGENTS);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   
   const activeCount = agents.filter(a => a.isActive).length;
   const autoCount = agents.filter(a => a.isAutoReplyEnabled).length;
+
+  useEffect(() => {
+    const load = async () => {
+      if (!hasSupabaseConfig) return;
+      try {
+        const rows = await listAgents(currentUser);
+        setAgents(rows);
+      } catch (e) {
+        console.error('Error loading AI agents from Supabase', e);
+      }
+    };
+    load();
+  }, [currentUser.id]);
 
   const [newAgent, setNewAgent] = useState<Omit<AiAgent, 'id'>>({
     name: '',
@@ -21,22 +36,38 @@ const AiAgents = () => {
     isAutoReplyEnabled: false
   });
 
-  const toggleStatus = (id: string, property: 'isActive' | 'isAutoReplyEnabled') => {
-    setAgents(prev => prev.map(a => {
-      if (a.id === id) {
-        // Only allow enabling auto-reply if the agent is active
-        if (property === 'isAutoReplyEnabled' && !a.isActive && !a.isAutoReplyEnabled) return a;
-        return { ...a, [property]: !a[property] };
-      }
-      return a;
-    }));
+  const toggleStatus = async (id: string, property: 'isActive' | 'isAutoReplyEnabled') => {
+    const target = agents.find((a) => a.id === id);
+    if (!target) return;
+
+    // Only allow enabling auto-reply if the agent is active
+    if (property === 'isAutoReplyEnabled' && !target.isActive && !target.isAutoReplyEnabled) return;
+
+    const updated = { ...target, [property]: !target[property] } as AiAgent;
+
+    try {
+      const saved = hasSupabaseConfig ? await updateAgent(updated) : updated;
+      setAgents((prev) => prev.map((a) => (a.id === id ? saved : a)));
+    } catch (e) {
+      console.error('Error updating agent', e);
+      alert('No se pudo actualizar el agente.');
+    }
   };
 
-  const handleCreateAgent = () => {
+  const handleCreateAgent = async () => {
     if (!newAgent.name || !newAgent.systemInstruction) return;
-    const id = 'a' + Date.now();
-    setAgents([...agents, { ...newAgent, id }]);
-    setIsAddModalOpen(false);
+
+    try {
+      const created = hasSupabaseConfig
+        ? await createAgent(currentUser, newAgent)
+        : { ...newAgent, id: 'a' + Date.now() };
+
+      setAgents([...agents, created]);
+      setIsAddModalOpen(false);
+    } catch (e) {
+      console.error('Error creating agent', e);
+      alert('No se pudo crear el agente.');
+    }
   };
 
   return (
@@ -129,7 +160,18 @@ const AiAgents = () => {
               </div>
 
               <div className="pt-4 border-t border-slate-50 flex justify-between items-center">
-                 <button onClick={() => setAgents(agents.filter(a => a.id !== agent.id))} className="text-slate-300 hover:text-red-500 p-2">
+                 <button
+                    onClick={async () => {
+                      try {
+                        if (hasSupabaseConfig) await deleteAgent(agent.id);
+                        setAgents(agents.filter(a => a.id !== agent.id));
+                      } catch (e) {
+                        console.error('Error deleting agent', e);
+                        alert('No se pudo eliminar el agente.');
+                      }
+                    }}
+                    className="text-slate-300 hover:text-red-500 p-2"
+                 >
                     <Trash2 className="w-4 h-4" />
                  </button>
                  <div className="flex items-center gap-2">

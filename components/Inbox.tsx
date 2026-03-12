@@ -5,22 +5,24 @@ import { Conversation, Message, AiAgent, User, Contact } from '../types';
 import { hasSupabaseConfig } from '../services/supabaseClient';
 import { listConversations, sendMessage } from '../services/inboxService';
 import { listContactsMap } from '../services/contactLookupService';
+import { listAgents } from '../services/agentsService';
 import { Search, Send, Paperclip, Smile, Phone, CheckCheck, Sparkles, Bot, X, Clock, AlertCircle, Cpu, Loader2 } from 'lucide-react';
 import { getSmartReply, analyzeSentiment } from '../services/geminiService';
 
 const Inbox = ({ currentUser }: { currentUser: User }) => {
   const [conversations, setConversations] = useState<Conversation[]>(hasSupabaseConfig ? [] : MOCK_CONVERSATIONS);
   const [contactsMap, setContactsMap] = useState<Record<string, Contact>>(hasSupabaseConfig ? {} : MOCK_CONTACTS);
+  const [agents, setAgents] = useState<AiAgent[]>(hasSupabaseConfig ? [] : MOCK_AGENTS);
   const [selectedConvId, setSelectedConvId] = useState<string | null>(hasSupabaseConfig ? null : MOCK_CONVERSATIONS[0].id);
   const [inputText, setInputText] = useState('');
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [isAutoTyping, setIsAutoTyping] = useState(false);
   const [sentiment, setSentiment] = useState<string>('Analyzing...');
   
-  const activeAgents = MOCK_AGENTS.filter(a => a.isActive);
-  const autoAgent = MOCK_AGENTS.find(a => a.isActive && a.isAutoReplyEnabled);
+  const activeAgents = agents.filter(a => a.isActive);
+  const autoAgent = agents.find(a => a.isActive && a.isAutoReplyEnabled);
   
-  const [selectedAgentId, setSelectedAgentId] = useState<string>(activeAgents.length > 0 ? activeAgents[0].id : '');
+  const [selectedAgentId, setSelectedAgentId] = useState<string>('');
   const [draftAgentId, setDraftAgentId] = useState<string | null>(null);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -29,12 +31,14 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
     const loadInbox = async () => {
       if (!hasSupabaseConfig) return;
       try {
-        const [convRows, contactRows] = await Promise.all([
+        const [convRows, contactRows, agentRows] = await Promise.all([
           listConversations(currentUser),
           listContactsMap(currentUser),
+          listAgents(currentUser),
         ]);
 
         if (Object.keys(contactRows).length) setContactsMap(contactRows);
+        if (agentRows.length) setAgents(agentRows);
         if (convRows.length) {
           setConversations(convRows);
           const stillExists = convRows.some((c) => c.id === selectedConvId);
@@ -50,12 +54,18 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
 
   const selectedConversation = conversations.find(c => c.id === selectedConvId);
   const selectedContact = selectedConversation ? contactsMap[selectedConversation.contactId] : null;
-  const activeAgent = MOCK_AGENTS.find(a => a.id === selectedAgentId);
-  const draftAgent = draftAgentId ? MOCK_AGENTS.find(a => a.id === draftAgentId) : null;
+  const activeAgent = agents.find(a => a.id === selectedAgentId);
+  const draftAgent = draftAgentId ? agents.find(a => a.id === draftAgentId) : null;
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
+
+  useEffect(() => {
+    if (!selectedAgentId && activeAgents.length > 0) {
+      setSelectedAgentId(activeAgents[0].id);
+    }
+  }, [activeAgents.length]);
 
   useEffect(() => {
     scrollToBottom();
@@ -279,7 +289,7 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
 
                 <div className="flex-1 overflow-y-auto p-6 space-y-4">
                     {selectedConversation.messages.map((msg) => {
-                        const messageAgent = msg.aiAgentId ? MOCK_AGENTS.find(a => a.id === msg.aiAgentId) : null;
+                        const messageAgent = msg.aiAgentId ? agents.find(a => a.id === msg.aiAgentId) : null;
                         return (
                             <div key={msg.id} className={`flex flex-col ${msg.senderId === 'me' ? 'items-end' : 'items-start'}`}>
                                 {messageAgent && msg.senderId === 'me' && (
