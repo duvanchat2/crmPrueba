@@ -182,14 +182,14 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
         </button>
       </div>
 
-      {dueContacts.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6">
-          <div className="flex items-center justify-between gap-3 mb-2">
-            <div className="flex items-center gap-2 text-amber-800 font-semibold">
-              <Sparkles className="w-4 h-4" />
-              Seguimientos pendientes hoy: {dueContacts.length}
-            </div>
+      <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6">
+        <div className="flex items-center justify-between gap-3 mb-2">
+          <div className="flex items-center gap-2 text-amber-800 font-semibold">
+            <Sparkles className="w-4 h-4" />
+            Seguimientos pendientes hoy: {dueContacts.length}
           </div>
+        </div>
+        {dueContacts.length > 0 ? (
           <div className="flex flex-wrap gap-2">
             {dueContacts.slice(0, 8).map((c) => (
               <button
@@ -202,8 +202,10 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
               </button>
             ))}
           </div>
-        </div>
-      )}
+        ) : (
+          <p className="text-xs text-amber-800">No hay seguimientos vencidos por ahora.</p>
+        )}
+      </div>
 
       {/* Filters & Toolbar */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-6 flex flex-col md:flex-row gap-4 justify-between items-center">
@@ -314,7 +316,7 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
                   </div>
                 </td>
                 <td className="px-6 py-4 text-right">
-                  <div className="flex justify-end gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                  <div className="flex justify-end gap-2 opacity-100 transition-opacity">
                     <button onClick={() => handleStartChat(contact)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Message">
                         <MessageSquare className="w-4 h-4" />
                     </button>
