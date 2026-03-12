@@ -9,9 +9,9 @@ import { Search, Send, Paperclip, Smile, Phone, CheckCheck, Sparkles, Bot, X, Cl
 import { getSmartReply, analyzeSentiment } from '../services/geminiService';
 
 const Inbox = ({ currentUser }: { currentUser: User }) => {
-  const [conversations, setConversations] = useState<Conversation[]>(MOCK_CONVERSATIONS);
-  const [contactsMap, setContactsMap] = useState<Record<string, Contact>>(MOCK_CONTACTS);
-  const [selectedConvId, setSelectedConvId] = useState<string | null>(MOCK_CONVERSATIONS[0].id);
+  const [conversations, setConversations] = useState<Conversation[]>(hasSupabaseConfig ? [] : MOCK_CONVERSATIONS);
+  const [contactsMap, setContactsMap] = useState<Record<string, Contact>>(hasSupabaseConfig ? {} : MOCK_CONTACTS);
+  const [selectedConvId, setSelectedConvId] = useState<string | null>(hasSupabaseConfig ? null : MOCK_CONVERSATIONS[0].id);
   const [inputText, setInputText] = useState('');
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [isAutoTyping, setIsAutoTyping] = useState(false);
@@ -122,6 +122,14 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
 
   const handleSendMessage = async () => {
     if (!inputText.trim() || !selectedConvId) return;
+
+    if (hasSupabaseConfig) {
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!uuidRegex.test(selectedConvId)) {
+        alert('Esta conversación es de demo. Recarga Inbox o crea una conversación real en Supabase.');
+        return;
+      }
+    }
 
     const fallbackMessage: Message = {
       id: Date.now().toString(),
