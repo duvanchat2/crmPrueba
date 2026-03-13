@@ -40,8 +40,9 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
   }, [currentUser.id]);
 
   useEffect(() => {
-    onOverdueTasksChange?.(overdueTasks.length);
-  }, [overdueTasks.length]);
+    const overdueCount = tasks.filter((t) => t.status === 'pending' && t.dueAt && new Date(t.dueAt).getTime() < Date.now()).length;
+    onOverdueTasksChange?.(overdueCount);
+  }, [tasks, onOverdueTasksChange]);
   
   // Modal States
   const [isModalOpen, setIsModalOpen] = useState(false);
