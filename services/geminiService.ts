@@ -28,7 +28,22 @@ export const getSmartReply = async (
   agentInstruction: string = "You are a helpful customer support assistant."
 ): Promise<string> => {
   const client = getAiClient();
-  if (!client) return "AI service unavailable (Missing API Key).";
+  if (!client) {
+    const lastCustomerMsg = [...messages].reverse().find(m => m.senderId !== 'me')?.content || '';
+    const short = lastCustomerMsg.slice(0, 120).toLowerCase();
+
+    if (short.includes('precio') || short.includes('cost') || short.includes('plan')) {
+      return '¡Gracias por escribir! 🙌 Te comparto opciones de precio y te recomiendo la que mejor encaje con tu caso. ¿Prefieres empezar con plan básico o pro?';
+    }
+    if (short.includes('hola') || short.includes('buenas')) {
+      return '¡Hola! 👋 Gracias por contactarnos. Cuéntame qué necesitas y te ayudo ahora mismo.';
+    }
+    if (short.includes('problema') || short.includes('error') || short.includes('no funciona')) {
+      return 'Gracias por avisar 🙏 Ya lo reviso contigo. ¿Me compartes qué paso exacto te falla y desde cuándo te sucede?';
+    }
+
+    return '¡Gracias por tu mensaje! 🙌 Ya lo vi y te ayudo con esto. Si quieres, te propongo el siguiente paso para resolverlo hoy mismo.';
+  }
 
   try {
     // Format history for the model
