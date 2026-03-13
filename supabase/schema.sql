@@ -259,6 +259,58 @@ with check (
   )
 );
 
+create table if not exists public.contact_tasks (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references public.tenants(id) on delete cascade,
+  contact_id uuid not null references public.contacts(id) on delete cascade,
+  title text not null,
+  due_at timestamptz,
+  status text not null default 'pending' check (status in ('pending','done')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.contact_events (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references public.tenants(id) on delete cascade,
+  contact_id uuid references public.contacts(id) on delete set null,
+  event_type text not null,
+  summary text not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.contact_tasks enable row level security;
+alter table public.contact_events enable row level security;
+
+create policy if not exists "tenant_members_can_read_contact_tasks"
+on public.contact_tasks for select
+using (
+  tenant_id in (select p.tenant_id from public.profiles p where p.id = auth.uid())
+);
+
+create policy if not exists "tenant_members_can_manage_contact_tasks"
+on public.contact_tasks for all
+using (
+  tenant_id in (select p.tenant_id from public.profiles p where p.id = auth.uid())
+)
+with check (
+  tenant_id in (select p.tenant_id from public.profiles p where p.id = auth.uid())
+);
+
+create policy if not exists "tenant_members_can_read_contact_events"
+on public.contact_events for select
+using (
+  tenant_id in (select p.tenant_id from public.profiles p where p.id = auth.uid())
+);
+
+create policy if not exists "tenant_members_can_manage_contact_events"
+on public.contact_events for all
+using (
+  tenant_id in (select p.tenant_id from public.profiles p where p.id = auth.uid())
+)
+with check (
+  tenant_id in (select p.tenant_id from public.profiles p where p.id = auth.uid())
+);
+
 -- Bootstrap trigger for profile creation
 create or replace function public.handle_new_user()
 returns trigger

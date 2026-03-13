@@ -5,8 +5,10 @@ import { hasSupabaseConfig } from '../services/supabaseClient';
 import { deleteContact, listContacts, saveContact } from '../services/contactsService';
 import { ensureConversationForContact, sendMessage } from '../services/inboxService';
 import { getFollowUpSuggestion, isFollowUpDue, stageToLabel } from '../services/leadAutomationService';
+import { ContactTask, createTask, listTasks, markTaskDone } from '../services/tasksService';
+import { ContactEvent, listRecentEvents, logEvent } from '../services/eventsService';
 import PipelineBoard from './PipelineBoard';
-import { Search, Plus, Filter, MessageSquare, Trash2, Edit2, X, Phone, Mail, Building, Tag, User as UserIcon, Users, Sparkles, Send } from 'lucide-react';
+import { Search, Plus, Filter, MessageSquare, Trash2, Edit2, X, Phone, Mail, Building, Tag, User as UserIcon, Users, Sparkles, Send, CheckCircle2, ListTodo } from 'lucide-react';
 
 const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: () => void }) => {
   // Convert object to array for the list
@@ -15,15 +17,23 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [viewMode, setViewMode] = useState<'table' | 'board'>('table');
+  const [tasks, setTasks] = useState<ContactTask[]>([]);
+  const [events, setEvents] = useState<ContactEvent[]>([]);
 
   useEffect(() => {
     const load = async () => {
       if (!hasSupabaseConfig) return;
       try {
-        const rows = await listContacts(currentUser);
+        const [rows, taskRows, eventRows] = await Promise.all([
+          listContacts(currentUser),
+          listTasks(currentUser),
+          listRecentEvents(currentUser, 15),
+        ]);
         setContacts(rows);
+        setTasks(taskRows);
+        setEvents(eventRows);
       } catch (e) {
-        console.error('Error loading contacts from Supabase', e);
+        console.error('Error loading CRM data from Supabase', e);
       }
     };
     load();
@@ -50,6 +60,7 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
   const allTags = Array.from(new Set(contacts.flatMap(c => c.tags)));
 
   const dueContacts = contacts.filter(isFollowUpDue);
+  const pendingTasks = tasks.filter((t) => t.status === 'pending');
 
   // Filter Logic
   const filteredContacts = contacts.filter(contact => {
@@ -159,6 +170,14 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
       const saved = hasSupabaseConfig ? await saveContact(updated, currentUser) : updated;
       setContacts((prev) => prev.map((c) => (c.id === contact.id ? saved : c)));
 
+      await logEvent(currentUser, {
+        contactId: contact.id,
+        type: 'followup_sent',
+        summary: `Follow-up enviado a ${contact.name}`,
+      });
+      const freshEvents = await listRecentEvents(currentUser, 15);
+      setEvents(freshEvents);
+
       alert('Follow-up enviado ✅');
       onGoInbox?.();
     } catch (e) {
@@ -172,9 +191,53 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
       const updated: Contact = { ...contact, leadStage: stage };
       const saved = hasSupabaseConfig ? await saveContact(updated, currentUser) : updated;
       setContacts((prev) => prev.map((c) => (c.id === contact.id ? saved : c)));
+
+      await logEvent(currentUser, {
+        contactId: contact.id,
+        type: 'stage_change',
+        summary: `${contact.name} → etapa ${stageToLabel(stage)}`,
+      });
+      const freshEvents = await listRecentEvents(currentUser, 15);
+      setEvents(freshEvents);
     } catch (e) {
       console.error('Error updating stage', e);
       alert('No se pudo actualizar etapa del pipeline.');
+    }
+  };
+
+  const handleCreateTask = async (contact: Contact) => {
+    try {
+      const due = new Date();
+      due.setDate(due.getDate() + 1);
+
+      const task = await createTask(currentUser, {
+        contactId: contact.id,
+        title: `Seguimiento con ${contact.name}`,
+        dueAt: due.toISOString(),
+        tenantId: contact.tenantId,
+      });
+
+      setTasks((prev) => [task, ...prev]);
+      await logEvent(currentUser, {
+        contactId: contact.id,
+        type: 'task_created',
+        summary: `Tarea creada: Seguimiento con ${contact.name}`,
+      });
+      const freshEvents = await listRecentEvents(currentUser, 15);
+      setEvents(freshEvents);
+    } catch (e) {
+      console.error('Error creating task', e);
+      alert('No se pudo crear tarea.');
+    }
+  };
+
+  const handleCompleteTask = async (taskId: string) => {
+    try {
+      await markTaskDone(taskId);
+      setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: 'done' } : t)));
+    } catch (e) {
+      console.error('Error completing task', e);
+      alert('No se pudo completar tarea.');
     }
   };
 
@@ -207,6 +270,50 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
             Add Contact
           </button>
         </div>
+      </div>
+
+      <div className="bg-sky-50 border border-sky-200 rounded-xl p-4 mb-4">
+        <div className="flex items-center gap-2 text-sky-800 font-semibold mb-2">
+          <ListTodo className="w-4 h-4" />
+          Tareas pendientes: {pendingTasks.length}
+        </div>
+        {pendingTasks.length > 0 ? (
+          <div className="space-y-2">
+            {pendingTasks.slice(0, 6).map((t) => {
+              const c = contacts.find((x) => x.id === t.contactId);
+              return (
+                <div key={t.id} className="flex items-center justify-between text-xs bg-white border border-sky-200 rounded px-2 py-1.5">
+                  <span className="text-slate-700">
+                    {t.title} {c ? `• ${c.name}` : ''}
+                  </span>
+                  <button onClick={() => handleCompleteTask(t.id)} className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                    <CheckCircle2 className="w-3 h-3" /> Hecha
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-xs text-sky-800">Sin tareas pendientes por ahora.</p>
+        )}
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-xl p-4 mb-6">
+        <div className="flex items-center gap-2 text-slate-800 font-semibold mb-2">
+          <Sparkles className="w-4 h-4" />
+          Timeline reciente
+        </div>
+        {events.length > 0 ? (
+          <div className="space-y-1.5">
+            {events.slice(0, 8).map((e) => (
+              <div key={e.id} className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded px-2 py-1.5">
+                {e.summary}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-slate-500">Aún no hay eventos registrados.</p>
+        )}
       </div>
 
       <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6">
@@ -355,6 +462,9 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
                       </button>
                       <button onClick={() => handleSendFollowUp(contact)} className="p-2 text-purple-600 hover:bg-purple-50 rounded-lg transition-colors" title="Enviar follow-up sugerido">
                           <Send className="w-4 h-4" />
+                      </button>
+                      <button onClick={() => handleCreateTask(contact)} className="p-2 text-sky-600 hover:bg-sky-50 rounded-lg transition-colors" title="Crear tarea de seguimiento">
+                          <ListTodo className="w-4 h-4" />
                       </button>
                       <button onClick={() => handleEdit(contact)} className="p-2 text-slate-500 hover:bg-slate-100 rounded-lg transition-colors" title="Edit">
                           <Edit2 className="w-4 h-4" />
