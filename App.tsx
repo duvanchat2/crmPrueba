@@ -43,6 +43,7 @@ const App = () => {
   const [user, setUser] = useState<User | null>(null);
   const [currentView, setCurrentView] = useState<View>('inbox');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [overdueTasksCount, setOverdueTasksCount] = useState(0);
 
   // Initialize DB from LocalStorage or Mocks
   useEffect(() => {
@@ -225,7 +226,7 @@ const App = () => {
             <p className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-4">Módulos</p>
             <NavItem view="dashboard" icon={LayoutDashboard} label="Dashboard" />
             <NavItem view="inbox" icon={MessageSquare} label="Inbox" />
-            <NavItem view="contacts" icon={Users} label="Contactos" />
+            <NavItem view="contacts" icon={Users} label={overdueTasksCount > 0 ? `Contactos (${overdueTasksCount})` : 'Contactos'} />
             <NavItem view="campaigns" icon={Megaphone} label="Campañas" hidden={isAgent} />
           </div>
 
@@ -309,7 +310,13 @@ const App = () => {
               onUpdateTenant={(t) => updateTenants(dbTenants.map(item => item.id === t.id ? t : item))}
             />
           )}
-          {currentView === 'contacts' && <Contacts currentUser={user} onGoInbox={() => setCurrentView('inbox')} />}
+          {currentView === 'contacts' && (
+            <Contacts
+              currentUser={user}
+              onGoInbox={() => setCurrentView('inbox')}
+              onOverdueTasksChange={setOverdueTasksCount}
+            />
+          )}
           {currentView === 'campaigns' && <Campaigns />}
           {currentView === 'billing' && <Billing />}
           {currentView === 'documentation' && <Documentation />}

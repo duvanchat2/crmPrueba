@@ -10,7 +10,7 @@ import { ContactEvent, listRecentEvents, logEvent } from '../services/eventsServ
 import PipelineBoard from './PipelineBoard';
 import { Search, Plus, Filter, MessageSquare, Trash2, Edit2, X, Phone, Mail, Building, Tag, User as UserIcon, Users, Sparkles, Send, CheckCircle2, ListTodo } from 'lucide-react';
 
-const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: () => void }) => {
+const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUser: User; onGoInbox?: () => void; onOverdueTasksChange?: (count: number) => void }) => {
   // Convert object to array for the list
   const [contacts, setContacts] = useState<Contact[]>(Object.values(MOCK_CONTACTS));
   const [searchTerm, setSearchTerm] = useState('');
@@ -38,6 +38,10 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
     };
     load();
   }, [currentUser.id]);
+
+  useEffect(() => {
+    onOverdueTasksChange?.(overdueTasks.length);
+  }, [overdueTasks.length]);
   
   // Modal States
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -61,6 +65,7 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
 
   const dueContacts = contacts.filter(isFollowUpDue);
   const pendingTasks = tasks.filter((t) => t.status === 'pending');
+  const overdueTasks = pendingTasks.filter((t) => t.dueAt && new Date(t.dueAt).getTime() < Date.now());
 
   // Filter Logic
   const filteredContacts = contacts.filter(contact => {
@@ -272,17 +277,17 @@ const Contacts = ({ currentUser, onGoInbox }: { currentUser: User; onGoInbox?: (
         </div>
       </div>
 
-      <div className="bg-sky-50 border border-sky-200 rounded-xl p-4 mb-4">
-        <div className="flex items-center gap-2 text-sky-800 font-semibold mb-2">
+      <div className={`${overdueTasks.length > 0 ? 'bg-red-50 border-red-200' : 'bg-sky-50 border-sky-200'} border rounded-xl p-4 mb-4`}>
+        <div className={`flex items-center gap-2 font-semibold mb-2 ${overdueTasks.length > 0 ? 'text-red-800' : 'text-sky-800'}`}>
           <ListTodo className="w-4 h-4" />
-          Tareas pendientes: {pendingTasks.length}
+          Tareas pendientes: {pendingTasks.length} {overdueTasks.length > 0 ? `• Vencidas hoy: ${overdueTasks.length}` : ''}
         </div>
         {pendingTasks.length > 0 ? (
           <div className="space-y-2">
             {pendingTasks.slice(0, 6).map((t) => {
               const c = contacts.find((x) => x.id === t.contactId);
               return (
-                <div key={t.id} className="flex items-center justify-between text-xs bg-white border border-sky-200 rounded px-2 py-1.5">
+                <div key={t.id} className={`flex items-center justify-between text-xs bg-white border rounded px-2 py-1.5 ${t.dueAt && new Date(t.dueAt).getTime() < Date.now() ? 'border-red-300' : 'border-sky-200'}`}>
                   <span className="text-slate-700">
                     {t.title} {c ? `• ${c.name}` : ''}
                   </span>
