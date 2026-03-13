@@ -19,6 +19,7 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
   const [viewMode, setViewMode] = useState<'table' | 'board'>('table');
   const [tasks, setTasks] = useState<ContactTask[]>([]);
   const [events, setEvents] = useState<ContactEvent[]>([]);
+  const [dailySummary, setDailySummary] = useState('');
 
   useEffect(() => {
     const load = async () => {
@@ -247,6 +248,27 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
     }
   };
 
+  const generateDailySummary = () => {
+    const counts = {
+      new: contacts.filter((c) => (c.leadStage || 'new') === 'new').length,
+      contacted: contacts.filter((c) => c.leadStage === 'contacted').length,
+      qualified: contacts.filter((c) => c.leadStage === 'qualified').length,
+      proposal: contacts.filter((c) => c.leadStage === 'proposal').length,
+      won: contacts.filter((c) => c.leadStage === 'closed_won').length,
+      lost: contacts.filter((c) => c.leadStage === 'closed_lost').length,
+    };
+
+    const doneToday = tasks.filter((t) => t.status === 'done').length;
+    const pending = tasks.filter((t) => t.status === 'pending').length;
+    const overdue = tasks.filter((t) => t.status === 'pending' && t.dueAt && new Date(t.dueAt).getTime() < Date.now()).length;
+
+    const recent = events.slice(0, 5).map((e) => `- ${e.summary}`).join('\n') || '- Sin actividad registrada';
+
+    const text = `Cierre de día\n\nPipeline:\n- Nuevos: ${counts.new}\n- Contactados: ${counts.contacted}\n- Calificados: ${counts.qualified}\n- Propuesta: ${counts.proposal}\n- Cerrado ganado: ${counts.won}\n- Cerrado perdido: ${counts.lost}\n\nTareas:\n- Completadas: ${doneToday}\n- Pendientes: ${pending}\n- Vencidas: ${overdue}\n\nActividad reciente:\n${recent}`;
+
+    setDailySummary(text);
+  };
+
   return (
     <div className="p-8 h-full overflow-y-auto">
       {/* Header */}
@@ -276,6 +298,44 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
             Add Contact
           </button>
         </div>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-xl p-4 mb-4">
+        <div className="flex items-center justify-between gap-3 mb-2">
+          <div className="text-slate-800 font-semibold">Modo cierre de día</div>
+          <div className="flex gap-2">
+            <button
+              onClick={generateDailySummary}
+              className="px-3 py-1.5 text-xs rounded-lg bg-slate-800 text-white"
+            >
+              Generar resumen
+            </button>
+            {dailySummary && (
+              <button
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(dailySummary);
+                    alert('Resumen copiado ✅');
+                  } catch {
+                    alert('No se pudo copiar automáticamente.');
+                  }
+                }}
+                className="px-3 py-1.5 text-xs rounded-lg border border-slate-300 text-slate-700"
+              >
+                Copiar
+              </button>
+            )}
+          </div>
+        </div>
+        {dailySummary ? (
+          <textarea
+            value={dailySummary}
+            readOnly
+            className="w-full h-40 p-3 text-xs bg-slate-50 border border-slate-200 rounded-lg"
+          />
+        ) : (
+          <p className="text-xs text-slate-500">Genera un resumen con estado de pipeline, tareas y actividad reciente.</p>
+        )}
       </div>
 
       <div className={`${overdueTasks.length > 0 ? 'bg-red-50 border-red-200' : 'bg-sky-50 border-sky-200'} border rounded-xl p-4 mb-4`}>
