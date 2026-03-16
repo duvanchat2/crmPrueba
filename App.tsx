@@ -52,6 +52,8 @@ const App = () => {
   const [alertsCount, setAlertsCount] = useState(0);
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [isAlertsOpen, setIsAlertsOpen] = useState(false);
+  const [seenAlerts, setSeenAlerts] = useState<string[]>([]);
+  const [snoozeUntil, setSnoozeUntil] = useState<number | null>(null);
 
   // Initialize DB from LocalStorage or Mocks
   useEffect(() => {
@@ -121,6 +123,27 @@ const App = () => {
   }, [user?.id]);
 
   useEffect(() => {
+    const savedSeen = localStorage.getItem('crm_seen_alerts');
+    const savedSnooze = localStorage.getItem('crm_alerts_snooze_until');
+    if (savedSeen) {
+      try { setSeenAlerts(JSON.parse(savedSeen)); } catch {}
+    }
+    if (savedSnooze) {
+      const n = Number(savedSnooze);
+      if (!Number.isNaN(n)) setSnoozeUntil(n);
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('crm_seen_alerts', JSON.stringify(seenAlerts));
+  }, [seenAlerts]);
+
+  useEffect(() => {
+    if (snoozeUntil) localStorage.setItem('crm_alerts_snooze_until', String(snoozeUntil));
+    else localStorage.removeItem('crm_alerts_snooze_until');
+  }, [snoozeUntil]);
+
+  useEffect(() => {
     const loadGlobalAlerts = async () => {
       if (!user || !hasSupabaseConfig) return;
       try {
@@ -130,14 +153,18 @@ const App = () => {
         ]);
         const nextAlerts = buildAlerts(contacts, tasks);
         setAlerts(nextAlerts);
-        setAlertsCount(nextAlerts.length);
+
+        const now = Date.now();
+        const snoozed = snoozeUntil && now < snoozeUntil;
+        const visibleCount = snoozed ? 0 : nextAlerts.filter((a) => !seenAlerts.includes(a.id)).length;
+        setAlertsCount(visibleCount);
       } catch (e) {
         console.error('Error loading global alerts count', e);
       }
     };
 
     loadGlobalAlerts();
-  }, [user?.id, currentView, overdueTasksCount]);
+  }, [user?.id, currentView, overdueTasksCount, seenAlerts, snoozeUntil]);
 
   // Update LocalStorage whenever DB changes
   const updateUsers = (newUsers: User[]) => {
@@ -286,22 +313,58 @@ const App = () => {
           </button>
 
           {isAlertsOpen && (
-            <div className="absolute bottom-44 left-4 right-4 bg-white border border-slate-200 rounded-xl shadow-xl p-3 max-h-64 overflow-y-auto z-50">
+            <div className="absolute bottom-44 left-4 right-4 bg-white border border-slate-200 rounded-xl shadow-xl p-3 max-h-80 overflow-y-auto z-50">
               <div className="flex items-center justify-between mb-2">
                 <p className="text-xs font-bold text-slate-700 uppercase tracking-wider">Centro de alertas</p>
                 <button onClick={() => setIsAlertsOpen(false)} className="p-1 rounded hover:bg-slate-100"><X className="w-3 h-3" /></button>
               </div>
-              {alerts.length > 0 ? (
+
+              <div className="flex gap-2 mb-3">
+                <button
+                  onClick={() => {
+                    setSeenAlerts((prev) => Array.from(new Set([...prev, ...alerts.map((a) => a.id)])));
+                  }}
+                  className="px-2 py-1 text-[10px] rounded border border-slate-200 text-slate-600"
+                >
+                  Marcar todo visto
+                </button>
+                <button
+                  onClick={() => setSnoozeUntil(Date.now() + 24 * 60 * 60 * 1000)}
+                  className="px-2 py-1 text-[10px] rounded border border-slate-200 text-slate-600"
+                >
+                  Silenciar 24h
+                </button>
+                {snoozeUntil && Date.now() < snoozeUntil && (
+                  <button
+                    onClick={() => setSnoozeUntil(null)}
+                    className="px-2 py-1 text-[10px] rounded border border-slate-200 text-slate-600"
+                  >
+                    Reactivar
+                  </button>
+                )}
+              </div>
+
+              {alerts.filter((a) => !seenAlerts.includes(a.id)).length > 0 ? (
                 <div className="space-y-1.5">
-                  {alerts.slice(0, 8).map((a) => (
+                  {alerts.filter((a) => !seenAlerts.includes(a.id)).slice(0, 12).map((a) => (
                     <div key={a.id} className={`text-xs border rounded px-2 py-1.5 ${a.level === 'high' ? 'bg-red-50 border-red-200 text-red-700' : a.level === 'medium' ? 'bg-amber-50 border-amber-200 text-amber-700' : 'bg-slate-50 border-slate-200 text-slate-700'}`}>
-                      <div className="font-semibold">{a.title}</div>
-                      <div>{a.description}</div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-semibold">{a.title}</div>
+                          <div>{a.description}</div>
+                        </div>
+                        <button
+                          onClick={() => setSeenAlerts((prev) => Array.from(new Set([...prev, a.id])))}
+                          className="px-1.5 py-0.5 rounded border border-current text-[10px]"
+                        >
+                          Visto
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-slate-500">Sin alertas por ahora.</p>
+                <p className="text-xs text-slate-500">Sin alertas nuevas por ahora.</p>
               )}
             </div>
           )}
