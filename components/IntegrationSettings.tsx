@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Save, 
   RefreshCw, 
@@ -19,15 +19,18 @@ import {
   Loader2,
   Key
 } from 'lucide-react';
-import { WhatsAppConfig, Tenant } from '../types';
+import { WhatsAppConfig, Tenant, User } from '../types';
+import { hasSupabaseConfig } from '../services/supabaseClient';
+import { listChannels, upsertChannel } from '../services/channelsService';
 
 interface Props {
   onNavigateDocs?: () => void;
   currentTenant?: Tenant;
   onUpdateTenant?: (tenant: Tenant) => void;
+  currentUser: User;
 }
 
-const IntegrationSettings: React.FC<Props> = ({ onNavigateDocs, currentTenant, onUpdateTenant }) => {
+const IntegrationSettings: React.FC<Props> = ({ onNavigateDocs, currentTenant, onUpdateTenant, currentUser }) => {
   const [config, setConfig] = useState<WhatsAppConfig>({
     provider: 'cloud',
     phoneNumberId: '123456789012345',
@@ -47,6 +50,20 @@ const IntegrationSettings: React.FC<Props> = ({ onNavigateDocs, currentTenant, o
   const [tempConfig, setTempConfig] = useState(config);
   const [tenantLogo, setTenantLogo] = useState(currentTenant?.logoUrl || '');
   const [copied, setCopied] = useState<string | null>(null);
+  const [savedChannels, setSavedChannels] = useState<any[]>([]);
+
+  useEffect(() => {
+    const loadChannels = async () => {
+      if (!hasSupabaseConfig) return;
+      try {
+        const rows = await listChannels(currentUser);
+        setSavedChannels(rows);
+      } catch (e) {
+        console.error('Error loading channels', e);
+      }
+    };
+    loadChannels();
+  }, [currentUser.id]);
 
   const handleCopy = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
@@ -61,11 +78,27 @@ const IntegrationSettings: React.FC<Props> = ({ onNavigateDocs, currentTenant, o
     setShowQr(false);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setConfig({ ...tempConfig, status: 'validating' });
     setIsEditing(false);
-    setTimeout(() => {
-        setConfig({ ...tempConfig, status: 'connected' });
+
+    const next = { ...tempConfig, status: 'connected' as const };
+    setTimeout(async () => {
+      setConfig(next);
+
+      if (hasSupabaseConfig) {
+        try {
+          const saved = await upsertChannel(currentUser, {
+            provider: next.provider === 'cloud' ? 'whatsapp_cloud' : 'whatsapp_evolution',
+            name: next.provider === 'cloud' ? 'WhatsApp Cloud' : 'WhatsApp Evolution',
+            status: next.status === 'connected' ? 'connected' : 'disconnected',
+            config: next,
+          });
+          setSavedChannels((prev) => [saved, ...prev.filter((c) => c.id !== saved.id)]);
+        } catch (e) {
+          console.error('Error saving channel config', e);
+        }
+      }
     }, 1500);
   };
 
@@ -97,6 +130,20 @@ const IntegrationSettings: React.FC<Props> = ({ onNavigateDocs, currentTenant, o
            <span className="text-[10px] font-black uppercase text-slate-600 tracking-widest">{config.status}</span>
         </div>
       </div>
+
+      {savedChannels.length > 0 && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-4">
+          <h3 className="text-xs font-black uppercase tracking-widest text-slate-700 mb-2">Canales creados</h3>
+          <div className="space-y-1.5">
+            {savedChannels.slice(0, 6).map((ch) => (
+              <div key={ch.id} className="text-xs flex items-center justify-between bg-slate-50 border border-slate-200 rounded px-2 py-1.5">
+                <span className="font-semibold text-slate-700">{ch.name}</span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${ch.status === 'connected' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>{ch.status}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* WHITELABEL SECTION */}
       {currentTenant && (
@@ -355,19 +402,39 @@ const IntegrationSettings: React.FC<Props> = ({ onNavigateDocs, currentTenant, o
                                 {showQr && (
                                   <div className="p-6 bg-slate-50 rounded-[32px] border-2 border-emerald-100 animate-in zoom-in duration-300">
                                      <div className="aspect-square bg-white rounded-2xl border border-slate-100 flex items-center justify-center relative overflow-hidden group">
-                                         {/* Mock QR Content */}
                                          <div className="grid grid-cols-8 gap-1 p-4 opacity-80">
                                             {Array.from({length: 64}).map((_, i) => (
                                               <div key={i} className={`w-full aspect-square ${Math.random() > 0.5 ? 'bg-slate-800' : 'bg-transparent'}`}></div>
                                             ))}
                                          </div>
                                          <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                            {/* Fix: use Smartphone instead of smartphone in Hindi */}
                                             <Smartphone className="w-8 h-8 text-emerald-600 mb-2" />
                                             <span className="text-[8px] font-black uppercase text-emerald-800 px-3 text-center">Escanea con tu WhatsApp</span>
                                          </div>
                                      </div>
                                      <p className="text-[9px] text-center mt-4 text-emerald-600 font-bold uppercase">QR expira en 60s</p>
+                                     <button
+                                       onClick={async () => {
+                                         const connectedCfg = { ...config, provider: 'evolution' as const, status: 'connected' as const };
+                                         setConfig(connectedCfg);
+                                         if (hasSupabaseConfig) {
+                                           try {
+                                             const saved = await upsertChannel(currentUser, {
+                                               provider: 'whatsapp_evolution',
+                                               name: 'WhatsApp Evolution',
+                                               status: 'connected',
+                                               config: connectedCfg,
+                                             });
+                                             setSavedChannels((prev) => [saved, ...prev.filter((c) => c.id !== saved.id)]);
+                                           } catch (e) {
+                                             console.error('Error confirming evolution channel', e);
+                                           }
+                                         }
+                                       }}
+                                       className="mt-4 w-full bg-emerald-600 text-white py-2 rounded-xl text-xs font-bold uppercase tracking-wider"
+                                     >
+                                       Confirmar escaneo y crear canal
+                                     </button>
                                   </div>
                                 )}
                             </div>

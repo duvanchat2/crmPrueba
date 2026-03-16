@@ -431,6 +431,7 @@ const App = () => {
           {currentView === 'agents' && <AiAgents currentUser={user} />}
           {currentView === 'settings' && (
             <IntegrationSettings
+              currentUser={user}
               onNavigateDocs={() => setCurrentView('documentation')}
               currentTenant={currentTenant}
               onUpdateTenant={(t) => updateTenants(dbTenants.map(item => item.id === t.id ? t : item))}
