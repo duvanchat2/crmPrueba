@@ -32,6 +32,9 @@ import { MOCK_USERS, MOCK_TENANTS } from './constants';
 import { loginWithEmail, logout as authLogout } from './services/authService';
 import { hasSupabaseConfig, supabase } from './services/supabaseClient';
 import { listTenants, upsertTenants } from './services/tenantService';
+import { listContacts } from './services/contactsService';
+import { listTasks } from './services/tasksService';
+import { buildAlerts } from './services/alertsService';
 
 export type View = 'dashboard' | 'inbox' | 'contacts' | 'reseller' | 'settings' | 'agents' | 'campaigns' | 'billing' | 'team' | 'documentation' | 'profile';
 
@@ -44,6 +47,7 @@ const App = () => {
   const [currentView, setCurrentView] = useState<View>('inbox');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [overdueTasksCount, setOverdueTasksCount] = useState(0);
+  const [alertsCount, setAlertsCount] = useState(0);
 
   // Initialize DB from LocalStorage or Mocks
   useEffect(() => {
@@ -111,6 +115,24 @@ const App = () => {
 
     loadSupabaseTenants();
   }, [user?.id]);
+
+  useEffect(() => {
+    const loadGlobalAlerts = async () => {
+      if (!user || !hasSupabaseConfig) return;
+      try {
+        const [contacts, tasks] = await Promise.all([
+          listContacts(user),
+          listTasks(user),
+        ]);
+        const alerts = buildAlerts(contacts, tasks);
+        setAlertsCount(alerts.length);
+      } catch (e) {
+        console.error('Error loading global alerts count', e);
+      }
+    };
+
+    loadGlobalAlerts();
+  }, [user?.id, currentView, overdueTasksCount]);
 
   // Update LocalStorage whenever DB changes
   const updateUsers = (newUsers: User[]) => {
@@ -224,7 +246,7 @@ const App = () => {
         <div className="flex-1 px-4 py-6 overflow-y-auto scrollbar-hide">
           <div className="mb-8">
             <p className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-4">Módulos</p>
-            <NavItem view="dashboard" icon={LayoutDashboard} label="Dashboard" />
+            <NavItem view="dashboard" icon={LayoutDashboard} label={alertsCount > 0 ? `Dashboard (${alertsCount})` : 'Dashboard'} />
             <NavItem view="inbox" icon={MessageSquare} label="Inbox" />
             <NavItem view="contacts" icon={Users} label={overdueTasksCount > 0 ? `Contactos (${overdueTasksCount})` : 'Contactos'} />
             <NavItem view="campaigns" icon={Megaphone} label="Campañas" hidden={isAgent} />
@@ -287,6 +309,11 @@ const App = () => {
             <Menu className="w-6 h-6" />
           </button>
           <span className="ml-4 font-bold text-slate-800 uppercase tracking-widest text-sm">{currentView}</span>
+          {alertsCount > 0 && (
+            <span className="ml-2 px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">
+              {alertsCount}
+            </span>
+          )}
         </div>
 
         <div className="flex-1 overflow-hidden relative">
