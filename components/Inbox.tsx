@@ -38,6 +38,21 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const savedSearch = localStorage.getItem('inbox_conversation_search');
+    const savedTag = localStorage.getItem('inbox_tag_filter');
+    if (savedSearch) setConversationSearch(savedSearch);
+    if (savedTag) setSelectedTagFilter(savedTag === '__ALL__' ? null : savedTag);
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('inbox_conversation_search', conversationSearch);
+  }, [conversationSearch]);
+
+  useEffect(() => {
+    localStorage.setItem('inbox_tag_filter', selectedTagFilter ?? '__ALL__');
+  }, [selectedTagFilter]);
+
+  useEffect(() => {
     const loadInbox = async () => {
       if (!hasSupabaseConfig) return;
       try {
@@ -370,7 +385,7 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
                 />
             </div>
           {allConversationTags.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-1">
+            <div className="mt-3 flex flex-wrap gap-1 items-center">
               <button
                 onClick={() => setSelectedTagFilter(null)}
                 className={`px-2 py-0.5 text-[10px] rounded-full border ${selectedTagFilter === null ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200'}`}
@@ -386,6 +401,12 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
                   {tag}
                 </button>
               ))}
+              <button
+                onClick={() => { setConversationSearch(''); setSelectedTagFilter(null); }}
+                className="ml-auto px-2 py-0.5 text-[10px] rounded-full border border-slate-200 text-slate-500"
+              >
+                Limpiar filtros
+              </button>
             </div>
           )}
         </div>
