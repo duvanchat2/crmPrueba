@@ -13,7 +13,9 @@ import {
   UserCircle,
   ShieldCheck,
   UserPlus,
-  BookOpen
+  BookOpen,
+  Bell,
+  X
 } from 'lucide-react';
 import Inbox from './components/Inbox';
 import Dashboard from './components/Dashboard';
@@ -34,7 +36,7 @@ import { hasSupabaseConfig, supabase } from './services/supabaseClient';
 import { listTenants, upsertTenants } from './services/tenantService';
 import { listContacts } from './services/contactsService';
 import { listTasks } from './services/tasksService';
-import { buildAlerts } from './services/alertsService';
+import { buildAlerts, AlertItem } from './services/alertsService';
 
 export type View = 'dashboard' | 'inbox' | 'contacts' | 'reseller' | 'settings' | 'agents' | 'campaigns' | 'billing' | 'team' | 'documentation' | 'profile';
 
@@ -48,6 +50,8 @@ const App = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [overdueTasksCount, setOverdueTasksCount] = useState(0);
   const [alertsCount, setAlertsCount] = useState(0);
+  const [alerts, setAlerts] = useState<AlertItem[]>([]);
+  const [isAlertsOpen, setIsAlertsOpen] = useState(false);
 
   // Initialize DB from LocalStorage or Mocks
   useEffect(() => {
@@ -124,8 +128,9 @@ const App = () => {
           listContacts(user),
           listTasks(user),
         ]);
-        const alerts = buildAlerts(contacts, tasks);
-        setAlertsCount(alerts.length);
+        const nextAlerts = buildAlerts(contacts, tasks);
+        setAlerts(nextAlerts);
+        setAlertsCount(nextAlerts.length);
       } catch (e) {
         console.error('Error loading global alerts count', e);
       }
@@ -269,7 +274,38 @@ const App = () => {
           )}
         </div>
 
-        <div className="p-4 border-t border-slate-100 bg-slate-50/50">
+        <div className="p-4 border-t border-slate-100 bg-slate-50/50 relative">
+          <button
+            onClick={() => setIsAlertsOpen((v) => !v)}
+            className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border bg-white border-slate-200 shadow-sm hover:border-blue-300 mb-3"
+          >
+            <span className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+              <Bell className="w-4 h-4" /> Alertas
+            </span>
+            {alertsCount > 0 && <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">{alertsCount}</span>}
+          </button>
+
+          {isAlertsOpen && (
+            <div className="absolute bottom-44 left-4 right-4 bg-white border border-slate-200 rounded-xl shadow-xl p-3 max-h-64 overflow-y-auto z-50">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-xs font-bold text-slate-700 uppercase tracking-wider">Centro de alertas</p>
+                <button onClick={() => setIsAlertsOpen(false)} className="p-1 rounded hover:bg-slate-100"><X className="w-3 h-3" /></button>
+              </div>
+              {alerts.length > 0 ? (
+                <div className="space-y-1.5">
+                  {alerts.slice(0, 8).map((a) => (
+                    <div key={a.id} className={`text-xs border rounded px-2 py-1.5 ${a.level === 'high' ? 'bg-red-50 border-red-200 text-red-700' : a.level === 'medium' ? 'bg-amber-50 border-amber-200 text-amber-700' : 'bg-slate-50 border-slate-200 text-slate-700'}`}>
+                      <div className="font-semibold">{a.title}</div>
+                      <div>{a.description}</div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500">Sin alertas por ahora.</p>
+              )}
+            </div>
+          )}
+
           <button
             onClick={() => setCurrentView('profile')}
             className={`w-full flex items-center gap-3 px-3 py-3 rounded-2xl border transition-all mb-3 text-left ${currentView === 'profile' ? 'bg-blue-50 border-blue-200' : 'bg-white border-slate-200 shadow-sm hover:border-blue-300'
