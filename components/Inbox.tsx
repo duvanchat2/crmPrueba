@@ -24,6 +24,7 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
   const [followUpAt, setFollowUpAt] = useState('');
   const [onboardingAt, setOnboardingAt] = useState('');
   const [conversationTasks, setConversationTasks] = useState<ContactTask[]>([]);
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   
   const activeAgents = agents.filter(a => a.isActive);
   const autoAgent = agents.find(a => a.isActive && a.isAutoReplyEnabled);
@@ -327,9 +328,9 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
         {selectedConversation && selectedContact ? (
             <>
                 <div className="h-16 border-b border-slate-200 bg-white flex items-center justify-between px-6">
-                    <div className="flex items-center gap-3">
+                    <button onClick={() => setIsDetailsOpen(true)} className="flex items-center gap-3 hover:bg-slate-50 rounded-xl px-2 py-1 transition-colors">
                          <img src={selectedContact.avatar} alt={selectedContact.name} className="w-10 h-10 rounded-full object-cover shadow-sm" />
-                         <div>
+                         <div className="text-left">
                             <h3 className="font-bold text-slate-800 text-sm">{selectedContact.name}</h3>
                             <div className="flex items-center gap-2">
                                 <span className={`text-[10px] font-black px-1.5 rounded bg-slate-100 text-slate-500 uppercase`}>
@@ -337,49 +338,13 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
                                 </span>
                             </div>
                          </div>
-                    </div>
+                    </button>
                     {isAutoTyping && (
                         <div className="flex items-center gap-2 bg-purple-50 px-3 py-1.5 rounded-full border border-purple-100 animate-pulse">
                             <Cpu className="w-4 h-4 text-purple-600" />
                             <span className="text-xs font-bold text-purple-700 italic">IA escribiendo...</span>
                         </div>
                     )}
-                </div>
-
-                <div className="px-6 pt-4 pb-2 bg-white border-b border-slate-100 space-y-3">
-                  <div>
-                    <label className="text-[11px] font-semibold text-slate-600">Notas del cliente / conversación</label>
-                    <textarea
-                      value={notesDraft}
-                      onChange={(e) => setNotesDraft(e.target.value)}
-                      className="mt-1 w-full h-20 p-2 text-xs border border-slate-200 rounded-lg bg-slate-50"
-                      placeholder="Notas internas..."
-                    />
-                    <button onClick={handleSaveNotes} className="mt-1 px-2 py-1 text-xs rounded bg-slate-800 text-white">Guardar notas</button>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                    <div className="p-2 border border-slate-200 rounded-lg bg-slate-50">
-                      <p className="text-[11px] font-semibold text-slate-700">Programar follow-up</p>
-                      <div className="flex gap-2 mt-1">
-                        <input type="datetime-local" value={followUpAt} onChange={(e) => setFollowUpAt(e.target.value)} className="flex-1 text-xs border border-slate-300 rounded px-2 py-1" />
-                        <button onClick={() => handleSchedule('followup')} className="px-2 py-1 text-xs rounded bg-purple-600 text-white">Programar</button>
-                      </div>
-                    </div>
-                    <div className="p-2 border border-slate-200 rounded-lg bg-slate-50">
-                      <p className="text-[11px] font-semibold text-slate-700">Programar onboarding</p>
-                      <div className="flex gap-2 mt-1">
-                        <input type="datetime-local" value={onboardingAt} onChange={(e) => setOnboardingAt(e.target.value)} className="flex-1 text-xs border border-slate-300 rounded px-2 py-1" />
-                        <button onClick={() => handleSchedule('onboarding')} className="px-2 py-1 text-xs rounded bg-blue-600 text-white">Programar</button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {conversationTasks.length > 0 && (
-                    <div className="text-[11px] text-slate-600">
-                      Próximas tareas: {conversationTasks.slice(0, 2).map(t => t.title).join(' · ')}
-                    </div>
-                  )}
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-6 space-y-4">
@@ -475,6 +440,65 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
             </div>
         )}
       </div>
+
+      {isDetailsOpen && selectedContact && (
+        <div className="absolute inset-0 z-20 flex justify-end">
+          <div className="absolute inset-0 bg-slate-900/30" onClick={() => setIsDetailsOpen(false)} />
+          <aside className="relative w-full max-w-md h-full bg-white border-l border-slate-200 p-4 overflow-y-auto">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h3 className="font-bold text-slate-800">{selectedContact.name}</h3>
+                <p className="text-xs text-slate-500">Panel de conversación</p>
+              </div>
+              <button onClick={() => setIsDetailsOpen(false)} className="p-2 rounded hover:bg-slate-100">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="text-[11px] font-semibold text-slate-600">Notas del cliente / conversación</label>
+                <textarea
+                  value={notesDraft}
+                  onChange={(e) => setNotesDraft(e.target.value)}
+                  className="mt-1 w-full h-24 p-2 text-xs border border-slate-200 rounded-lg bg-slate-50"
+                  placeholder="Notas internas..."
+                />
+                <button onClick={handleSaveNotes} className="mt-1 px-2 py-1 text-xs rounded bg-slate-800 text-white">Guardar notas</button>
+              </div>
+
+              <div className="p-2 border border-slate-200 rounded-lg bg-slate-50">
+                <p className="text-[11px] font-semibold text-slate-700">Programar follow-up</p>
+                <div className="flex gap-2 mt-1">
+                  <input type="datetime-local" value={followUpAt} onChange={(e) => setFollowUpAt(e.target.value)} className="flex-1 text-xs border border-slate-300 rounded px-2 py-1" />
+                  <button onClick={() => handleSchedule('followup')} className="px-2 py-1 text-xs rounded bg-purple-600 text-white">Programar</button>
+                </div>
+              </div>
+
+              <div className="p-2 border border-slate-200 rounded-lg bg-slate-50">
+                <p className="text-[11px] font-semibold text-slate-700">Programar onboarding</p>
+                <div className="flex gap-2 mt-1">
+                  <input type="datetime-local" value={onboardingAt} onChange={(e) => setOnboardingAt(e.target.value)} className="flex-1 text-xs border border-slate-300 rounded px-2 py-1" />
+                  <button onClick={() => handleSchedule('onboarding')} className="px-2 py-1 text-xs rounded bg-blue-600 text-white">Programar</button>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-[11px] font-semibold text-slate-700 mb-1">Tareas pendientes</p>
+                {conversationTasks.length > 0 ? (
+                  <div className="space-y-1">
+                    {conversationTasks.slice(0, 8).map((t) => (
+                      <div key={t.id} className="text-xs bg-slate-50 border border-slate-200 rounded px-2 py-1.5">{t.title}</div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500">No hay tareas pendientes.</p>
+                )}
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
     </div>
   );
 };
