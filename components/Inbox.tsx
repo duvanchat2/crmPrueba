@@ -255,6 +255,25 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
     }
   };
 
+  const handleSendReminder = async (task: ContactTask) => {
+    if (!selectedConversation || !selectedContact) return;
+    try {
+      const text = `Hola ${selectedContact.name.split(' ')[0] || ''} 👋 Te escribo como recordatorio sobre: ${task.title}. ¿Te viene bien que lo avancemos hoy?`;
+      const msg = await sendMessage({
+        conversationId: selectedConversation.id,
+        content: text,
+      });
+
+      setConversations((prev) => prev.map((c) => c.id === selectedConversation.id
+        ? { ...c, messages: [...c.messages, msg], lastMessage: text, lastMessageTime: 'Ahora' }
+        : c));
+      alert('Recordatorio enviado ✅');
+    } catch (e) {
+      console.error('Error sending reminder', e);
+      alert('No se pudo enviar recordatorio.');
+    }
+  };
+
   // Function to simulate a customer message for testing auto-reply
   const simulateCustomerMessage = () => {
     if (!selectedConvId) return;
@@ -487,9 +506,22 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
                 <p className="text-[11px] font-semibold text-slate-700 mb-1">Tareas pendientes</p>
                 {conversationTasks.length > 0 ? (
                   <div className="space-y-1">
-                    {conversationTasks.slice(0, 8).map((t) => (
-                      <div key={t.id} className="text-xs bg-slate-50 border border-slate-200 rounded px-2 py-1.5">{t.title}</div>
-                    ))}
+                    {conversationTasks.slice(0, 8).map((t) => {
+                      const overdue = t.dueAt ? new Date(t.dueAt).getTime() < Date.now() : false;
+                      return (
+                        <div key={t.id} className={`text-xs border rounded px-2 py-1.5 ${overdue ? 'bg-red-50 border-red-200' : 'bg-slate-50 border-slate-200'}`}>
+                          <div className="font-medium text-slate-700">{t.title}</div>
+                          <div className="flex items-center justify-between mt-1">
+                            <span className={`text-[10px] ${overdue ? 'text-red-600' : 'text-slate-500'}`}>
+                              {t.dueAt ? `Vence: ${new Date(t.dueAt).toLocaleString()}` : 'Sin fecha'}
+                            </span>
+                            <button onClick={() => handleSendReminder(t)} className="px-2 py-0.5 rounded bg-blue-600 text-white text-[10px]">
+                              Recordar
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 ) : (
                   <p className="text-xs text-slate-500">No hay tareas pendientes.</p>
