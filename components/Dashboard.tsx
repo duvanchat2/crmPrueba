@@ -5,6 +5,7 @@ import { hasSupabaseConfig } from '../services/supabaseClient';
 import { listContacts } from '../services/contactsService';
 import { listTasks, ContactTask } from '../services/tasksService';
 import { listRecentEvents, ContactEvent } from '../services/eventsService';
+import { buildAlerts } from '../services/alertsService';
 
 const StatCard = ({ title, value, sub, icon: Icon, color }: any) => (
   <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex items-start justify-between">
@@ -73,6 +74,8 @@ const Dashboard = ({ currentUser }: { currentUser: User }) => {
     .filter((c) => ['proposal', 'qualified'].includes(c.leadStage || 'new'))
     .slice(0, 8);
 
+  const alerts = buildAlerts(contacts, tasks).slice(0, 12);
+
   return (
     <div className="p-8 h-full overflow-y-auto bg-slate-50/30">
       <div className="mb-8">
@@ -85,6 +88,22 @@ const Dashboard = ({ currentUser }: { currentUser: User }) => {
         <StatCard title="Tasa de cierre" value={metrics.closeRate} sub={`Ganados: ${metrics.won}`} icon={CheckCircle2} color="bg-emerald-500" />
         <StatCard title="Tareas pendientes" value={metrics.pendingTasks} sub={`Vencidas: ${metrics.overdueTasks}`} icon={ListTodo} color="bg-orange-500" />
         <StatCard title="En propuesta" value={metrics.proposal} sub={`Calificados: ${metrics.qualified}`} icon={AlertTriangle} color="bg-purple-500" />
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-xl p-5 mb-6">
+        <h3 className="text-sm font-bold text-slate-800 mb-3">Centro de alertas</h3>
+        {alerts.length > 0 ? (
+          <div className="space-y-2">
+            {alerts.map((a) => (
+              <div key={a.id} className={`text-sm rounded px-3 py-2 border ${a.level === 'high' ? 'bg-red-50 border-red-200 text-red-700' : a.level === 'medium' ? 'bg-amber-50 border-amber-200 text-amber-700' : 'bg-slate-50 border-slate-200 text-slate-700'}`}>
+                <div className="font-semibold">{a.title}</div>
+                <div className="text-xs">{a.description}</div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-slate-500">Sin alertas críticas por ahora.</p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

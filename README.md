@@ -45,3 +45,4 @@ View your app in AI Studio: https://ai.studio/apps/drive/1CpnStpVhKo6e_EhNBNVu_E
 - AI Agents connected to Supabase (`ai_agents`) and consumed by Inbox / Agentes AI module
 - Daily ops layer: tasks (`contact_tasks`) + timeline events (`contact_events`) in Contacts
 - Per-contact automation overrides (`proposal_follow_up_hours`, `onboarding_delay_days`) with global fallback settings
+- Dashboard includes internal alert center (overdue tasks, stale leads, proposal follow-up risk)
