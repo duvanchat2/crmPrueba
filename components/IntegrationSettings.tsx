@@ -127,40 +127,20 @@ const IntegrationSettings: React.FC<Props> = ({ onNavigateDocs, currentTenant, o
   };
 
   const callEvolution = async (baseUrl: string, apiKey: string, instanceName: string) => {
-    const cleanBase = baseUrl.replace(/\/$/, '');
-    const endpoints = [
-      `${cleanBase}/instance/connect/${instanceName}`,
-      `${cleanBase}/instance/qr/${instanceName}`,
-      `${cleanBase}/instance/qrcode/${instanceName}`,
-      `${cleanBase}/instance/getQrcode/${instanceName}`,
-    ];
+    const res = await fetch('/api/evolution/qr', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ baseUrl, apiKey, instanceName }),
+    });
 
-    let lastErr: any = null;
-
-    for (const url of endpoints) {
-      try {
-        const res = await fetch(url, {
-          method: 'GET',
-          headers: {
-            apikey: apiKey,
-            'Content-Type': 'application/json',
-          },
-        });
-
-        if (!res.ok) {
-          lastErr = new Error(`HTTP ${res.status} en ${url}`);
-          continue;
-        }
-
-        const data = await res.json().catch(() => ({}));
-        const qr = extractQr(data);
-        if (qr) return qr;
-      } catch (e) {
-        lastErr = e;
-      }
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(payload?.error || `Proxy HTTP ${res.status}`);
     }
 
-    throw lastErr || new Error('No se pudo obtener QR desde Evolution');
+    const qr = extractQr(payload?.data || payload);
+    if (!qr) throw new Error('Evolution respondió pero no trajo QR usable');
+    return qr;
   };
 
   const handleGenerateQr = async () => {
