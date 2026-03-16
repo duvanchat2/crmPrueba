@@ -47,6 +47,8 @@ const IntegrationSettings: React.FC<Props> = ({ onNavigateDocs, currentTenant, o
   const [isEditing, setIsEditing] = useState(false);
   const [isLoadingQr, setIsLoadingQr] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const [qrCodeData, setQrCodeData] = useState<string | null>(null);
+  const [qrError, setQrError] = useState<string | null>(null);
   const [tempConfig, setTempConfig] = useState(config);
   const [tenantLogo, setTenantLogo] = useState(currentTenant?.logoUrl || '');
   const [copied, setCopied] = useState<string | null>(null);
@@ -102,13 +104,90 @@ const IntegrationSettings: React.FC<Props> = ({ onNavigateDocs, currentTenant, o
     }, 1500);
   };
 
-  const handleGenerateQr = () => {
+  const extractQr = (payload: any): string | null => {
+    const candidates = [
+      payload?.qrcode,
+      payload?.qr,
+      payload?.base64,
+      payload?.code,
+      payload?.data?.qrcode,
+      payload?.data?.qr,
+      payload?.data?.base64,
+      payload?.qrcode?.base64,
+      payload?.qrcode?.code,
+      payload?.qrcode?.url,
+      payload?.data?.qrcode?.base64,
+    ];
+
+    const found = candidates.find((v) => typeof v === 'string' && v.length > 20);
+    if (!found) return null;
+    if (found.startsWith('data:image')) return found;
+    if (found.startsWith('http')) return found;
+    return `data:image/png;base64,${found}`;
+  };
+
+  const callEvolution = async (baseUrl: string, apiKey: string, instanceName: string) => {
+    const cleanBase = baseUrl.replace(/\/$/, '');
+    const endpoints = [
+      `${cleanBase}/instance/connect/${instanceName}`,
+      `${cleanBase}/instance/qr/${instanceName}`,
+      `${cleanBase}/instance/qrcode/${instanceName}`,
+      `${cleanBase}/instance/getQrcode/${instanceName}`,
+    ];
+
+    let lastErr: any = null;
+
+    for (const url of endpoints) {
+      try {
+        const res = await fetch(url, {
+          method: 'GET',
+          headers: {
+            apikey: apiKey,
+            'Content-Type': 'application/json',
+          },
+        });
+
+        if (!res.ok) {
+          lastErr = new Error(`HTTP ${res.status} en ${url}`);
+          continue;
+        }
+
+        const data = await res.json().catch(() => ({}));
+        const qr = extractQr(data);
+        if (qr) return qr;
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+
+    throw lastErr || new Error('No se pudo obtener QR desde Evolution');
+  };
+
+  const handleGenerateQr = async () => {
     setIsLoadingQr(true);
     setShowQr(false);
-    setTimeout(() => {
-      setIsLoadingQr(false);
+    setQrCodeData(null);
+    setQrError(null);
+
+    try {
+      const baseUrl = (isEditing ? tempConfig.baseUrl : config.baseUrl) || '';
+      const apiKey = (isEditing ? tempConfig.apiKey : config.apiKey) || '';
+      const instanceName = (isEditing ? tempConfig.instanceName : config.instanceName) || '';
+
+      if (!baseUrl || !apiKey || !instanceName) {
+        throw new Error('Faltan baseUrl, apiKey o instanceName para generar QR real.');
+      }
+
+      const qr = await callEvolution(baseUrl, apiKey, instanceName);
+      setQrCodeData(qr);
       setShowQr(true);
-    }, 2000);
+    } catch (e: any) {
+      console.error('Error generating Evolution QR', e);
+      setQrError(e?.message || 'No se pudo generar QR real');
+      setShowQr(true);
+    } finally {
+      setIsLoadingQr(false);
+    }
   };
 
   const handleSaveBranding = () => {
@@ -401,18 +480,28 @@ const IntegrationSettings: React.FC<Props> = ({ onNavigateDocs, currentTenant, o
                                 
                                 {showQr && (
                                   <div className="p-6 bg-slate-50 rounded-[32px] border-2 border-emerald-100 animate-in zoom-in duration-300">
-                                     <div className="aspect-square bg-white rounded-2xl border border-slate-100 flex items-center justify-center relative overflow-hidden group">
-                                         <div className="grid grid-cols-8 gap-1 p-4 opacity-80">
-                                            {Array.from({length: 64}).map((_, i) => (
-                                              <div key={i} className={`w-full aspect-square ${Math.random() > 0.5 ? 'bg-slate-800' : 'bg-transparent'}`}></div>
-                                            ))}
+                                     <div className="aspect-square bg-white rounded-2xl border border-slate-100 flex items-center justify-center relative overflow-hidden">
+                                       {qrCodeData ? (
+                                         qrCodeData.startsWith('http') ? (
+                                           <img src={qrCodeData} alt="QR Evolution" className="w-full h-full object-contain p-3" />
+                                         ) : (
+                                           <img src={qrCodeData} alt="QR Evolution" className="w-full h-full object-contain p-3" />
+                                         )
+                                       ) : (
+                                         <div className="text-center text-slate-500 px-4">
+                                           <Smartphone className="w-8 h-8 mx-auto mb-2 text-emerald-600" />
+                                           <p className="text-xs font-semibold">No se recibió QR real</p>
+                                           {qrError && <p className="text-[10px] mt-1 text-red-600">{qrError}</p>}
                                          </div>
-                                         <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <Smartphone className="w-8 h-8 text-emerald-600 mb-2" />
-                                            <span className="text-[8px] font-black uppercase text-emerald-800 px-3 text-center">Escanea con tu WhatsApp</span>
-                                         </div>
+                                       )}
                                      </div>
                                      <p className="text-[9px] text-center mt-4 text-emerald-600 font-bold uppercase">QR expira en 60s</p>
+                                     <button
+                                       onClick={handleGenerateQr}
+                                       className="mt-2 w-full bg-white border border-emerald-200 text-emerald-700 py-2 rounded-xl text-xs font-bold uppercase tracking-wider"
+                                     >
+                                       Actualizar QR
+                                     </button>
                                      <button
                                        onClick={async () => {
                                          const connectedCfg = { ...config, provider: 'evolution' as const, status: 'connected' as const };
