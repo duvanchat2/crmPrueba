@@ -25,6 +25,9 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
   const [onboardingAt, setOnboardingAt] = useState('');
   const [conversationTasks, setConversationTasks] = useState<ContactTask[]>([]);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [conversationSearch, setConversationSearch] = useState('');
+  const [selectedTagFilter, setSelectedTagFilter] = useState<string | null>(null);
+  const [tagsDraft, setTagsDraft] = useState('');
   
   const activeAgents = agents.filter(a => a.isActive);
   const autoAgent = agents.find(a => a.isActive && a.isAutoReplyEnabled);
@@ -59,6 +62,20 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
     loadInbox();
   }, [currentUser.id]);
 
+  const allConversationTags = Array.from(new Set(
+    conversations.flatMap((c) => (contactsMap[c.contactId]?.tags || []))
+  ));
+
+  const filteredConversations = conversations.filter((c) => {
+    const contact = contactsMap[c.contactId];
+    if (!contact) return false;
+    const matchesSearch = conversationSearch
+      ? `${contact.name} ${c.lastMessage}`.toLowerCase().includes(conversationSearch.toLowerCase())
+      : true;
+    const matchesTag = selectedTagFilter ? (contact.tags || []).includes(selectedTagFilter) : true;
+    return matchesSearch && matchesTag;
+  });
+
   const selectedConversation = conversations.find(c => c.id === selectedConvId);
   const selectedContact = selectedConversation ? contactsMap[selectedConversation.contactId] : null;
   const activeAgent = agents.find(a => a.id === selectedAgentId);
@@ -76,6 +93,7 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
 
   useEffect(() => {
     setNotesDraft(selectedContact?.notes || '');
+    setTagsDraft((selectedContact?.tags || []).join(', '));
 
     const loadTasks = async () => {
       if (!selectedContact || !hasSupabaseConfig) {
@@ -107,6 +125,20 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
         }
     }
   }, [selectedConversation]);
+
+  useEffect(() => {
+    if (!selectedConversation || !selectedContact || !conversationTasks.length) return;
+    const now = Date.now();
+    const staleTask = conversationTasks.find((t) => {
+      if (!t.dueAt) return false;
+      return now - new Date(t.dueAt).getTime() >= 24 * 60 * 60 * 1000;
+    });
+
+    if (staleTask) {
+      const suggestion = `Hola ${selectedContact.name.split(' ')[0] || ''} 👋 Te escribo para retomar: ${staleTask.title}. ¿Lo avanzamos hoy?`;
+      setInputText((curr) => curr || suggestion);
+    }
+  }, [selectedConversation?.id, selectedContact?.id, conversationTasks.length]);
 
   const triggerAutoReply = async (conv: Conversation, agent: AiAgent) => {
     setIsAutoTyping(true);
@@ -234,6 +266,20 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
     }
   };
 
+  const handleSaveTags = async () => {
+    if (!selectedContact) return;
+    try {
+      const tags = tagsDraft.split(',').map((t) => t.trim()).filter(Boolean);
+      const updated = { ...selectedContact, tags };
+      if (hasSupabaseConfig) await saveContact(updated, currentUser);
+      setContactsMap((prev) => ({ ...prev, [selectedContact.id]: updated }));
+      alert('Etiquetas guardadas ✅');
+    } catch (e) {
+      console.error('Error saving tags', e);
+      alert('No se pudieron guardar etiquetas.');
+    }
+  };
+
   const handleSchedule = async (kind: 'followup' | 'onboarding') => {
     if (!selectedContact) return;
     const dateValue = kind === 'followup' ? followUpAt : onboardingAt;
@@ -255,10 +301,17 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
     }
   };
 
-  const handleSendReminder = async (task: ContactTask) => {
+  const handleSendReminder = async (task: ContactTask, auto = false) => {
     if (!selectedConversation || !selectedContact) return;
     try {
       const text = `Hola ${selectedContact.name.split(' ')[0] || ''} 👋 Te escribo como recordatorio sobre: ${task.title}. ¿Te viene bien que lo avancemos hoy?`;
+      if (auto) {
+        setInputText(text);
+        setDraftAgentId(null);
+        alert('Sugerencia cargada ✨ (revisa y envía)');
+        return;
+      }
+
       const msg = await sendMessage({
         conversationId: selectedConversation.id,
         content: text,
@@ -311,13 +364,34 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
                 <input 
                     type="text" 
                     placeholder="Buscar chats..." 
+                    value={conversationSearch}
+                    onChange={(e) => setConversationSearch(e.target.value)}
                     className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 border-transparent focus:bg-white focus:border-blue-500 transition-all text-sm outline-none"
                 />
             </div>
+          {allConversationTags.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-1">
+              <button
+                onClick={() => setSelectedTagFilter(null)}
+                className={`px-2 py-0.5 text-[10px] rounded-full border ${selectedTagFilter === null ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200'}`}
+              >
+                Todos
+              </button>
+              {allConversationTags.map((tag) => (
+                <button
+                  key={tag}
+                  onClick={() => setSelectedTagFilter(tag)}
+                  className={`px-2 py-0.5 text-[10px] rounded-full border ${selectedTagFilter === tag ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'}`}
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         
         <div className="flex-1 overflow-y-auto">
-            {conversations.map(conv => {
+            {filteredConversations.map(conv => {
                 const contact = contactsMap[conv.contactId];
                 if (!contact) return null;
                 return (
@@ -484,6 +558,17 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
                   placeholder="Notas internas..."
                 />
                 <button onClick={handleSaveNotes} className="mt-1 px-2 py-1 text-xs rounded bg-slate-800 text-white">Guardar notas</button>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold text-slate-600">Etiquetas (mismas que Contactos)</label>
+                <input
+                  value={tagsDraft}
+                  onChange={(e) => setTagsDraft(e.target.value)}
+                  className="mt-1 w-full p-2 text-xs border border-slate-200 rounded-lg bg-slate-50"
+                  placeholder="vip, propuesta, caliente"
+                />
+                <button onClick={handleSaveTags} className="mt-1 px-2 py-1 text-xs rounded bg-blue-600 text-white">Guardar etiquetas</button>
               </div>
 
               <div className="p-2 border border-slate-200 rounded-lg bg-slate-50">
