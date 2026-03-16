@@ -66,8 +66,17 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
   const allTags = Array.from(new Set(contacts.flatMap(c => c.tags)));
 
   const dueContacts = contacts.filter(isFollowUpDue);
+  const staleContacts = dueContacts.filter((c) => c.leadStage !== 'closed_won' && c.leadStage !== 'closed_lost');
   const pendingTasks = tasks.filter((t) => t.status === 'pending');
   const overdueTasks = pendingTasks.filter((t) => t.dueAt && new Date(t.dueAt).getTime() < Date.now());
+  const highPriorityTasks = [
+    ...overdueTasks,
+    ...pendingTasks.filter((t) => !overdueTasks.some((o) => o.id === t.id)).sort((a, b) => {
+      const ta = a.dueAt ? new Date(a.dueAt).getTime() : Number.MAX_SAFE_INTEGER;
+      const tb = b.dueAt ? new Date(b.dueAt).getTime() : Number.MAX_SAFE_INTEGER;
+      return ta - tb;
+    }),
+  ];
 
   // Filter Logic
   const filteredContacts = contacts.filter(contact => {
@@ -204,6 +213,45 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
         type: 'stage_change',
         summary: `${contact.name} → etapa ${stageToLabel(stage)}`,
       });
+
+      // Automation 1: proposal stage => follow-up task in 48h
+      if (stage === 'proposal') {
+        const due = new Date();
+        due.setHours(due.getHours() + 48);
+        const task = await createTask(currentUser, {
+          contactId: contact.id,
+          title: `Follow-up de propuesta con ${contact.name}`,
+          dueAt: due.toISOString(),
+          tenantId: contact.tenantId,
+        });
+        setTasks((prev) => [task, ...prev]);
+
+        await logEvent(currentUser, {
+          contactId: contact.id,
+          type: 'automation_task_created',
+          summary: `Automatización: tarea de follow-up propuesta creada para ${contact.name}`,
+        });
+      }
+
+      // Automation 4: closed_won => onboarding task + event
+      if (stage === 'closed_won') {
+        const due = new Date();
+        due.setDate(due.getDate() + 1);
+        const task = await createTask(currentUser, {
+          contactId: contact.id,
+          title: `Onboarding inicial de ${contact.name}`,
+          dueAt: due.toISOString(),
+          tenantId: contact.tenantId,
+        });
+        setTasks((prev) => [task, ...prev]);
+
+        await logEvent(currentUser, {
+          contactId: contact.id,
+          type: 'onboarding_pending',
+          summary: `Automatización: onboarding pendiente para ${contact.name}`,
+        });
+      }
+
       const freshEvents = await listRecentEvents(currentUser, 15);
       setEvents(freshEvents);
     } catch (e) {
@@ -240,8 +288,19 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
 
   const handleCompleteTask = async (taskId: string) => {
     try {
+      const task = tasks.find((t) => t.id === taskId);
       await markTaskDone(taskId);
       setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: 'done' } : t)));
+
+      if (task) {
+        await logEvent(currentUser, {
+          contactId: task.contactId,
+          type: 'task_done',
+          summary: `Tarea completada: ${task.title}`,
+        });
+        const freshEvents = await listRecentEvents(currentUser, 15);
+        setEvents(freshEvents);
+      }
     } catch (e) {
       console.error('Error completing task', e);
       alert('No se pudo completar tarea.');
@@ -345,7 +404,7 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
         </div>
         {pendingTasks.length > 0 ? (
           <div className="space-y-2">
-            {pendingTasks.slice(0, 6).map((t) => {
+            {highPriorityTasks.slice(0, 6).map((t) => {
               const c = contacts.find((x) => x.id === t.contactId);
               return (
                 <div key={t.id} className={`flex items-center justify-between text-xs bg-white border rounded px-2 py-1.5 ${t.dueAt && new Date(t.dueAt).getTime() < Date.now() ? 'border-red-300' : 'border-sky-200'}`}>
@@ -386,12 +445,12 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
         <div className="flex items-center justify-between gap-3 mb-2">
           <div className="flex items-center gap-2 text-amber-800 font-semibold">
             <Sparkles className="w-4 h-4" />
-            Seguimientos pendientes hoy: {dueContacts.length}
+            Seguimientos pendientes hoy: {staleContacts.length}
           </div>
         </div>
-        {dueContacts.length > 0 ? (
+        {staleContacts.length > 0 ? (
           <div className="flex flex-wrap gap-2">
-            {dueContacts.slice(0, 8).map((c) => (
+            {staleContacts.slice(0, 8).map((c) => (
               <button
                 key={c.id}
                 onClick={() => handleSendFollowUp(c)}
