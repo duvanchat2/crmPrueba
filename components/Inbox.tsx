@@ -6,6 +6,8 @@ import { hasSupabaseConfig } from '../services/supabaseClient';
 import { listConversations, sendMessage } from '../services/inboxService';
 import { listContactsMap } from '../services/contactLookupService';
 import { listAgents } from '../services/agentsService';
+import { saveContact } from '../services/contactsService';
+import { createTask, listTasks, ContactTask } from '../services/tasksService';
 import { Search, Send, Paperclip, Smile, Phone, CheckCheck, Sparkles, Bot, X, Clock, AlertCircle, Cpu, Loader2 } from 'lucide-react';
 import { getSmartReply, analyzeSentiment } from '../services/geminiService';
 
@@ -18,6 +20,10 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [isAutoTyping, setIsAutoTyping] = useState(false);
   const [sentiment, setSentiment] = useState<string>('Analyzing...');
+  const [notesDraft, setNotesDraft] = useState('');
+  const [followUpAt, setFollowUpAt] = useState('');
+  const [onboardingAt, setOnboardingAt] = useState('');
+  const [conversationTasks, setConversationTasks] = useState<ContactTask[]>([]);
   
   const activeAgents = agents.filter(a => a.isActive);
   const autoAgent = agents.find(a => a.isActive && a.isAutoReplyEnabled);
@@ -66,6 +72,25 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
       setSelectedAgentId(activeAgents[0].id);
     }
   }, [activeAgents.length]);
+
+  useEffect(() => {
+    setNotesDraft(selectedContact?.notes || '');
+
+    const loadTasks = async () => {
+      if (!selectedContact || !hasSupabaseConfig) {
+        setConversationTasks([]);
+        return;
+      }
+      try {
+        const rows = await listTasks(currentUser);
+        setConversationTasks(rows.filter((t) => t.contactId === selectedContact.id && t.status === 'pending'));
+      } catch {
+        setConversationTasks([]);
+      }
+    };
+
+    loadTasks();
+  }, [selectedContact?.id]);
 
   useEffect(() => {
     scrollToBottom();
@@ -195,6 +220,40 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
     setIsAiLoading(false);
   };
 
+  const handleSaveNotes = async () => {
+    if (!selectedContact) return;
+    try {
+      const updated = { ...selectedContact, notes: notesDraft };
+      if (hasSupabaseConfig) await saveContact(updated, currentUser);
+      setContactsMap((prev) => ({ ...prev, [selectedContact.id]: updated }));
+      alert('Notas guardadas ✅');
+    } catch (e) {
+      console.error('Error saving notes', e);
+      alert('No se pudieron guardar las notas.');
+    }
+  };
+
+  const handleSchedule = async (kind: 'followup' | 'onboarding') => {
+    if (!selectedContact) return;
+    const dateValue = kind === 'followup' ? followUpAt : onboardingAt;
+    if (!dateValue) return alert('Selecciona fecha y hora.');
+
+    try {
+      const task = await createTask(currentUser, {
+        contactId: selectedContact.id,
+        title: kind === 'followup' ? `Follow-up con ${selectedContact.name}` : `Onboarding con ${selectedContact.name}`,
+        dueAt: new Date(dateValue).toISOString(),
+        tenantId: selectedContact.tenantId,
+      });
+      setConversationTasks((prev) => [task, ...prev]);
+      if (kind === 'followup') setFollowUpAt(''); else setOnboardingAt('');
+      alert('Programado ✅');
+    } catch (e) {
+      console.error('Error scheduling task', e);
+      alert('No se pudo programar.');
+    }
+  };
+
   // Function to simulate a customer message for testing auto-reply
   const simulateCustomerMessage = () => {
     if (!selectedConvId) return;
@@ -285,6 +344,42 @@ const Inbox = ({ currentUser }: { currentUser: User }) => {
                             <span className="text-xs font-bold text-purple-700 italic">IA escribiendo...</span>
                         </div>
                     )}
+                </div>
+
+                <div className="px-6 pt-4 pb-2 bg-white border-b border-slate-100 space-y-3">
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-600">Notas del cliente / conversación</label>
+                    <textarea
+                      value={notesDraft}
+                      onChange={(e) => setNotesDraft(e.target.value)}
+                      className="mt-1 w-full h-20 p-2 text-xs border border-slate-200 rounded-lg bg-slate-50"
+                      placeholder="Notas internas..."
+                    />
+                    <button onClick={handleSaveNotes} className="mt-1 px-2 py-1 text-xs rounded bg-slate-800 text-white">Guardar notas</button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <div className="p-2 border border-slate-200 rounded-lg bg-slate-50">
+                      <p className="text-[11px] font-semibold text-slate-700">Programar follow-up</p>
+                      <div className="flex gap-2 mt-1">
+                        <input type="datetime-local" value={followUpAt} onChange={(e) => setFollowUpAt(e.target.value)} className="flex-1 text-xs border border-slate-300 rounded px-2 py-1" />
+                        <button onClick={() => handleSchedule('followup')} className="px-2 py-1 text-xs rounded bg-purple-600 text-white">Programar</button>
+                      </div>
+                    </div>
+                    <div className="p-2 border border-slate-200 rounded-lg bg-slate-50">
+                      <p className="text-[11px] font-semibold text-slate-700">Programar onboarding</p>
+                      <div className="flex gap-2 mt-1">
+                        <input type="datetime-local" value={onboardingAt} onChange={(e) => setOnboardingAt(e.target.value)} className="flex-1 text-xs border border-slate-300 rounded px-2 py-1" />
+                        <button onClick={() => handleSchedule('onboarding')} className="px-2 py-1 text-xs rounded bg-blue-600 text-white">Programar</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {conversationTasks.length > 0 && (
+                    <div className="text-[11px] text-slate-600">
+                      Próximas tareas: {conversationTasks.slice(0, 2).map(t => t.title).join(' · ')}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-6 space-y-4">
