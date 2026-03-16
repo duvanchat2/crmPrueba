@@ -291,7 +291,7 @@ const App = () => {
 
         <div className="flex-1 overflow-hidden relative">
           {currentView === 'inbox' && <Inbox currentUser={user} />}
-          {currentView === 'dashboard' && <Dashboard />}
+          {currentView === 'dashboard' && <Dashboard currentUser={user} />}
           {currentView === 'reseller' && (isSuperAdmin ? (
             <ResellerPortal
               tenants={dbTenants}
