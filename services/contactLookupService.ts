@@ -24,6 +24,8 @@ export async function listContactsMap(currentUser: User): Promise<Record<string,
       tenantId: row.tenant_id || undefined,
       leadStage: row.lead_stage || 'new',
       lastContactAt: row.last_contact_at || undefined,
+      proposalFollowUpHours: row.proposal_follow_up_hours ?? undefined,
+      onboardingDelayDays: row.onboarding_delay_days ?? undefined,
     };
   });
 

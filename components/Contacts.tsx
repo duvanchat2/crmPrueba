@@ -77,6 +77,8 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
     notes: '',
     isGroup: false,
     leadStage: 'new' as const,
+    proposalFollowUpHours: '',
+    onboardingDelayDays: '',
   };
   const [formData, setFormData] = useState(initialFormState);
 
@@ -116,6 +118,8 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
       notes: contact.notes,
       isGroup: contact.isGroup,
       leadStage: (contact.leadStage || 'new') as any,
+      proposalFollowUpHours: contact.proposalFollowUpHours?.toString() || '',
+      onboardingDelayDays: contact.onboardingDelayDays?.toString() || '',
     });
     setIsModalOpen(true);
   };
@@ -141,6 +145,8 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
     setIsSaving(true);
 
     const tagsArray = formData.tags.split(',').map(t => t.trim()).filter(t => t !== '');
+    const proposalFollowUpHours = formData.proposalFollowUpHours ? Number(formData.proposalFollowUpHours) : undefined;
+    const onboardingDelayDays = formData.onboardingDelayDays ? Number(formData.onboardingDelayDays) : undefined;
 
     const draft: Contact = editingContact
       ? {
@@ -149,6 +155,8 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
           tags: tagsArray,
           avatar: editingContact.avatar,
           tenantId: editingContact.tenantId || currentUser.tenantId,
+          proposalFollowUpHours,
+          onboardingDelayDays,
         }
       : {
           id: crypto.randomUUID(),
@@ -156,6 +164,8 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
           tags: tagsArray,
           avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(formData.name)}&background=random`,
           tenantId: currentUser.tenantId,
+          proposalFollowUpHours,
+          onboardingDelayDays,
         };
 
     try {
@@ -235,7 +245,8 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
       // Automation 1: proposal stage => follow-up task in configurable hours
       if (stage === 'proposal') {
         const due = new Date();
-        due.setHours(due.getHours() + Number(automationSettings.proposalFollowUpHours || 48));
+        const proposalHours = Number(contact.proposalFollowUpHours ?? automationSettings.proposalFollowUpHours ?? 48);
+        due.setHours(due.getHours() + proposalHours);
         const task = await createTask(currentUser, {
           contactId: contact.id,
           title: `Follow-up de propuesta con ${contact.name}`,
@@ -254,7 +265,8 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
       // Automation 4: closed_won => onboarding task + event
       if (stage === 'closed_won') {
         const due = new Date();
-        due.setDate(due.getDate() + Number(automationSettings.onboardingDelayDays || 1));
+        const onboardingDays = Number(contact.onboardingDelayDays ?? automationSettings.onboardingDelayDays ?? 1);
+        due.setDate(due.getDate() + onboardingDays);
         const task = await createTask(currentUser, {
           contactId: contact.id,
           title: `Onboarding inicial de ${contact.name}`,
@@ -759,6 +771,31 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
                   <option value="closed_won">Cerrado ganado</option>
                   <option value="closed_lost">Cerrado perdido</option>
                 </select>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">Follow-up propuesta (horas, opcional)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={formData.proposalFollowUpHours}
+                    onChange={(e) => setFormData({ ...formData, proposalFollowUpHours: e.target.value })}
+                    className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="Ej. 24"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">Onboarding ganado (días, opcional)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formData.onboardingDelayDays}
+                    onChange={(e) => setFormData({ ...formData, onboardingDelayDays: e.target.value })}
+                    className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                    placeholder="Ej. 1"
+                  />
+                </div>
               </div>
 
               <div>

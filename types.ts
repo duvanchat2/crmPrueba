@@ -37,6 +37,8 @@ export interface Contact {
   tenantId?: string;
   leadStage?: LeadStage;
   lastContactAt?: string;
+  proposalFollowUpHours?: number;
+  onboardingDelayDays?: number;
 }
 
 export interface Conversation {

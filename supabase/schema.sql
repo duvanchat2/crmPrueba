@@ -124,6 +124,8 @@ create table if not exists public.contacts (
   is_group boolean not null default false,
   lead_stage text not null default 'new',
   last_contact_at timestamptz,
+  proposal_follow_up_hours int,
+  onboarding_delay_days int,
   created_at timestamptz not null default now()
 );
 
