@@ -20,6 +20,10 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
   const [tasks, setTasks] = useState<ContactTask[]>([]);
   const [events, setEvents] = useState<ContactEvent[]>([]);
   const [dailySummary, setDailySummary] = useState('');
+  const [automationSettings, setAutomationSettings] = useState({
+    proposalFollowUpHours: 48,
+    onboardingDelayDays: 1,
+  });
 
   useEffect(() => {
     const load = async () => {
@@ -39,6 +43,20 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
     };
     load();
   }, [currentUser.id]);
+
+  useEffect(() => {
+    const saved = localStorage.getItem('crm_automation_settings');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        setAutomationSettings((prev) => ({ ...prev, ...parsed }));
+      } catch {}
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('crm_automation_settings', JSON.stringify(automationSettings));
+  }, [automationSettings]);
 
   useEffect(() => {
     const overdueCount = tasks.filter((t) => t.status === 'pending' && t.dueAt && new Date(t.dueAt).getTime() < Date.now()).length;
@@ -214,10 +232,10 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
         summary: `${contact.name} → etapa ${stageToLabel(stage)}`,
       });
 
-      // Automation 1: proposal stage => follow-up task in 48h
+      // Automation 1: proposal stage => follow-up task in configurable hours
       if (stage === 'proposal') {
         const due = new Date();
-        due.setHours(due.getHours() + 48);
+        due.setHours(due.getHours() + Number(automationSettings.proposalFollowUpHours || 48));
         const task = await createTask(currentUser, {
           contactId: contact.id,
           title: `Follow-up de propuesta con ${contact.name}`,
@@ -236,7 +254,7 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
       // Automation 4: closed_won => onboarding task + event
       if (stage === 'closed_won') {
         const due = new Date();
-        due.setDate(due.getDate() + 1);
+        due.setDate(due.getDate() + Number(automationSettings.onboardingDelayDays || 1));
         const task = await createTask(currentUser, {
           contactId: contact.id,
           title: `Onboarding inicial de ${contact.name}`,
@@ -356,6 +374,32 @@ const Contacts = ({ currentUser, onGoInbox, onOverdueTasksChange }: { currentUse
             <Plus className="w-4 h-4" />
             Add Contact
           </button>
+        </div>
+      </div>
+
+      <div className="bg-white border border-slate-200 rounded-xl p-4 mb-4">
+        <div className="text-slate-800 font-semibold mb-3">Ajustes de automatización</div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <label className="text-xs text-slate-600">
+            Follow-up al pasar a Propuesta (horas)
+            <input
+              type="number"
+              min={1}
+              value={automationSettings.proposalFollowUpHours}
+              onChange={(e) => setAutomationSettings((s) => ({ ...s, proposalFollowUpHours: Number(e.target.value || 48) }))}
+              className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg"
+            />
+          </label>
+          <label className="text-xs text-slate-600">
+            Onboarding al cerrar ganado (días)
+            <input
+              type="number"
+              min={0}
+              value={automationSettings.onboardingDelayDays}
+              onChange={(e) => setAutomationSettings((s) => ({ ...s, onboardingDelayDays: Number(e.target.value || 1) }))}
+              className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-lg"
+            />
+          </label>
         </div>
       </div>
 
