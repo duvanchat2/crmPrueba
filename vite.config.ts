@@ -4,6 +4,71 @@ import react from '@vitejs/plugin-react';
 
 function evolutionProxyPlugin(): Plugin {
   const handler = async (req: any, res: any) => {
+    if (req.method === 'POST' && req.url === '/api/meta/oauth/exchange') {
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({
+        ok: true,
+        mode: 'scaffold',
+        message: 'OAuth exchange scaffold ready. Implement secure server exchange in production.',
+      }));
+      return true;
+    }
+
+    if (req.method === 'POST' && req.url === '/api/channels/whatsapp/create') {
+      try {
+        const chunks: Buffer[] = [];
+        for await (const c of req) chunks.push(c);
+        const bodyRaw = Buffer.concat(chunks).toString('utf-8') || '{}';
+        const body = JSON.parse(bodyRaw);
+
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({
+          ok: true,
+          mode: 'scaffold',
+          channel: {
+            provider: 'whatsapp_cloud',
+            businessId: body.businessId || null,
+            wabaId: body.wabaId || null,
+            phoneNumberId: body.phoneNumberId || null,
+            status: 'pending',
+          },
+        }));
+        return true;
+      } catch (e: any) {
+        res.statusCode = 400;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ ok: false, error: e?.message || 'bad request' }));
+        return true;
+      }
+    }
+
+    if (req.method === 'GET' && req.url?.startsWith('/api/webhooks/meta')) {
+      const url = new URL(req.url, 'http://localhost');
+      const mode = url.searchParams.get('hub.mode');
+      const token = url.searchParams.get('hub.verify_token');
+      const challenge = url.searchParams.get('hub.challenge');
+
+      // dev scaffold: echo challenge when present
+      if (mode && token && challenge) {
+        res.statusCode = 200;
+        res.end(challenge);
+      } else {
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ ok: true, mode: 'scaffold' }));
+      }
+      return true;
+    }
+
+    if (req.method === 'POST' && req.url === '/api/webhooks/meta') {
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ ok: true, received: true, mode: 'scaffold' }));
+      return true;
+    }
+
     if (req.method !== 'POST' || req.url !== '/api/evolution/qr') return false;
 
     try {

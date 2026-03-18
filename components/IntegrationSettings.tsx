@@ -53,6 +53,7 @@ const IntegrationSettings: React.FC<Props> = ({ onNavigateDocs, currentTenant, o
   const [tenantLogo, setTenantLogo] = useState(currentTenant?.logoUrl || '');
   const [copied, setCopied] = useState<string | null>(null);
   const [savedChannels, setSavedChannels] = useState<any[]>([]);
+  const [embeddedStatus, setEmbeddedStatus] = useState<'idle'|'starting'|'done'|'error'>('idle');
 
   useEffect(() => {
     const loadChannels = async () => {
@@ -177,6 +178,19 @@ const IntegrationSettings: React.FC<Props> = ({ onNavigateDocs, currentTenant, o
     }
   };
 
+  const handleStartEmbeddedSignup = async () => {
+    setEmbeddedStatus('starting');
+    try {
+      const res = await fetch('/api/meta/oauth/exchange', { method: 'POST' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setEmbeddedStatus('done');
+      alert('Scaffold Embedded Signup listo. Siguiente: conectar App de Meta y exchange real en backend.');
+    } catch (e) {
+      console.error(e);
+      setEmbeddedStatus('error');
+    }
+  };
+
   return (
     <div className="p-8 h-full overflow-y-auto max-w-5xl mx-auto space-y-8 bg-slate-50/30">
       <div className="flex justify-between items-end">
@@ -187,6 +201,22 @@ const IntegrationSettings: React.FC<Props> = ({ onNavigateDocs, currentTenant, o
         <div className="flex items-center gap-2 px-4 py-2 bg-white rounded-2xl border border-slate-200 shadow-sm">
            <div className={`w-2 h-2 rounded-full ${config.status === 'connected' ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`}></div>
            <span className="text-[10px] font-black uppercase text-slate-600 tracking-widest">{config.status}</span>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 p-4">
+        <h3 className="text-xs font-black uppercase tracking-widest text-slate-700 mb-2">WhatsApp Embedded Signup (PRO)</h3>
+        <p className="text-xs text-slate-500 mb-3">Activa el flujo tipo respond.io para conectar Meta automáticamente.</p>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleStartEmbeddedSignup}
+            className="px-3 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold"
+          >
+            Iniciar Embedded Signup
+          </button>
+          <span className={`text-[11px] font-semibold ${embeddedStatus === 'done' ? 'text-emerald-600' : embeddedStatus === 'error' ? 'text-red-600' : 'text-slate-500'}`}>
+            Estado: {embeddedStatus}
+          </span>
         </div>
       </div>
 
