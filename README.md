@@ -46,4 +46,4 @@ View your app in AI Studio: https://ai.studio/apps/drive/1CpnStpVhKo6e_EhNBNVu_E
 - Daily ops layer: tasks (`contact_tasks`) + timeline events (`contact_events`) in Contacts
 - Per-contact automation overrides (`proposal_follow_up_hours`, `onboarding_delay_days`) with global fallback settings
 - Dashboard includes internal alert center (overdue tasks, stale leads, proposal follow-up risk)
-- Channel setup includes WhatsApp Cloud/Evolution persistence and Embedded Signup backend scaffolding routes
+- Channel setup includes WhatsApp Cloud/Evolution persistence and Embedded Signup backend routes (with real OAuth code exchange support when META env vars are set)

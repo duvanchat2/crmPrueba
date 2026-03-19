@@ -54,6 +54,8 @@ const IntegrationSettings: React.FC<Props> = ({ onNavigateDocs, currentTenant, o
   const [copied, setCopied] = useState<string | null>(null);
   const [savedChannels, setSavedChannels] = useState<any[]>([]);
   const [embeddedStatus, setEmbeddedStatus] = useState<'idle'|'starting'|'done'|'error'>('idle');
+  const [embeddedCode, setEmbeddedCode] = useState('');
+  const [embeddedMessage, setEmbeddedMessage] = useState('');
 
   useEffect(() => {
     const loadChannels = async () => {
@@ -180,14 +182,23 @@ const IntegrationSettings: React.FC<Props> = ({ onNavigateDocs, currentTenant, o
 
   const handleStartEmbeddedSignup = async () => {
     setEmbeddedStatus('starting');
+    setEmbeddedMessage('');
     try {
-      const res = await fetch('/api/meta/oauth/exchange', { method: 'POST' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const res = await fetch('/api/meta/oauth/exchange', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: embeddedCode }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok || payload?.ok === false) {
+        throw new Error(payload?.error || `HTTP ${res.status}`);
+      }
       setEmbeddedStatus('done');
-      alert('Scaffold Embedded Signup listo. Siguiente: conectar App de Meta y exchange real en backend.');
-    } catch (e) {
+      setEmbeddedMessage(payload?.message || 'Exchange completado.');
+    } catch (e: any) {
       console.error(e);
       setEmbeddedStatus('error');
+      setEmbeddedMessage(e?.message || 'Falló exchange.');
     }
   };
 
@@ -207,16 +218,25 @@ const IntegrationSettings: React.FC<Props> = ({ onNavigateDocs, currentTenant, o
       <div className="bg-white rounded-2xl border border-slate-200 p-4">
         <h3 className="text-xs font-black uppercase tracking-widest text-slate-700 mb-2">WhatsApp Embedded Signup (PRO)</h3>
         <p className="text-xs text-slate-500 mb-3">Activa el flujo tipo respond.io para conectar Meta automáticamente.</p>
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-3">
+          <input
+            value={embeddedCode}
+            onChange={(e) => setEmbeddedCode(e.target.value)}
+            placeholder="Pega aquí el code devuelto por Meta"
+            className="px-3 py-2 rounded-lg border border-slate-300 text-xs"
+          />
           <button
             onClick={handleStartEmbeddedSignup}
             className="px-3 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold"
           >
-            Iniciar Embedded Signup
+            Ejecutar exchange real
           </button>
+        </div>
+        <div className="flex items-center gap-2">
           <span className={`text-[11px] font-semibold ${embeddedStatus === 'done' ? 'text-emerald-600' : embeddedStatus === 'error' ? 'text-red-600' : 'text-slate-500'}`}>
             Estado: {embeddedStatus}
           </span>
+          {embeddedMessage && <span className="text-[11px] text-slate-500">• {embeddedMessage}</span>}
         </div>
       </div>
 

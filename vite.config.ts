@@ -5,14 +5,70 @@ import react from '@vitejs/plugin-react';
 function evolutionProxyPlugin(): Plugin {
   const handler = async (req: any, res: any) => {
     if (req.method === 'POST' && req.url === '/api/meta/oauth/exchange') {
-      res.statusCode = 200;
-      res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({
-        ok: true,
-        mode: 'scaffold',
-        message: 'OAuth exchange scaffold ready. Implement secure server exchange in production.',
-      }));
-      return true;
+      try {
+        const chunks: Buffer[] = [];
+        for await (const c of req) chunks.push(c);
+        const bodyRaw = Buffer.concat(chunks).toString('utf-8') || '{}';
+        const body = JSON.parse(bodyRaw);
+
+        const code = String(body.code || '');
+        const appId = process.env.META_APP_ID || '';
+        const appSecret = process.env.META_APP_SECRET || '';
+        const redirectUri = process.env.META_REDIRECT_URI || '';
+
+        if (!code) {
+          res.statusCode = 400;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ ok: false, error: 'Missing OAuth code' }));
+          return true;
+        }
+
+        if (!appId || !appSecret) {
+          res.statusCode = 400;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ ok: false, error: 'Missing META_APP_ID or META_APP_SECRET in env' }));
+          return true;
+        }
+
+        const tokenUrl = new URL('https://graph.facebook.com/v22.0/oauth/access_token');
+        tokenUrl.searchParams.set('client_id', appId);
+        tokenUrl.searchParams.set('client_secret', appSecret);
+        tokenUrl.searchParams.set('code', code);
+        if (redirectUri) tokenUrl.searchParams.set('redirect_uri', redirectUri);
+
+        const tokenResp = await fetch(tokenUrl.toString(), { method: 'GET' });
+        const tokenData = await tokenResp.json().catch(() => ({}));
+
+        if (!tokenResp.ok || !tokenData?.access_token) {
+          res.statusCode = 502;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ ok: false, error: tokenData?.error?.message || 'Token exchange failed', raw: tokenData }));
+          return true;
+        }
+
+        const accessToken = tokenData.access_token as string;
+
+        // Try fetching WhatsApp business accounts attached to the token user/business context
+        const wabaResp = await fetch('https://graph.facebook.com/v22.0/me?fields=id,name,whatsapp_business_management', {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        const wabaData = await wabaResp.json().catch(() => ({}));
+
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({
+          ok: true,
+          message: 'OAuth exchange real completado',
+          tokenLast4: accessToken.slice(-4),
+          raw: wabaData,
+        }));
+        return true;
+      } catch (e: any) {
+        res.statusCode = 500;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ ok: false, error: e?.message || 'exchange error' }));
+        return true;
+      }
     }
 
     if (req.method === 'POST' && req.url === '/api/channels/whatsapp/create') {
