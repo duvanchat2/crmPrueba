@@ -1,5 +1,7 @@
 import { Conversation, Message, User } from '../types';
 import { hasSupabaseConfig, supabase } from './supabaseClient';
+import { listChannels } from './channelsService';
+import { sendText } from './kapsoService';
 
 const formatTime = (iso?: string) => {
   if (!iso) return '';
@@ -117,6 +119,8 @@ export async function sendMessage(input: {
   content: string;
   aiAgentId?: string;
   isAutoReplied?: boolean;
+  contactPhone?: string;
+  currentUser?: User;
 }): Promise<Message> {
   if (!hasSupabaseConfig || !supabase) {
     return {
@@ -154,6 +158,25 @@ export async function sendMessage(input: {
       updated_at: new Date().toISOString(),
     })
     .eq('id', input.conversationId);
+
+  if (input.contactPhone) {
+    try {
+      const channels = await listChannels(input.currentUser!);
+      const kapsoChannel = channels.find(
+        (ch) => ch.provider === 'whatsapp_cloud' || ch.provider === 'whatsapp_kapso'
+      );
+      const kapsoApiKey = kapsoChannel?.config?.kapsoApiKey;
+      const phoneNumberId = kapsoChannel?.config?.phoneNumberId;
+      if (kapsoApiKey && phoneNumberId) {
+        const result = await sendText(kapsoApiKey, phoneNumberId, input.contactPhone, input.content);
+        if (result.error) {
+          console.error('Kapso send error:', result.error);
+        }
+      }
+    } catch (e) {
+      console.error('Error sending via Kapso:', e);
+    }
+  }
 
   return mapMessage(data);
 }
