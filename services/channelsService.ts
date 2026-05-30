@@ -4,7 +4,7 @@ import { hasSupabaseConfig, supabase } from './supabaseClient';
 export interface ChatChannel {
   id: string;
   tenantId?: string;
-  provider: 'whatsapp_cloud' | 'whatsapp_evolution' | 'telegram' | 'instagram';
+  provider: 'whatsapp_cloud' | 'whatsapp_kapso' | 'telegram' | 'instagram';
   name: string;
   status: 'connected' | 'disconnected' | 'error';
   config: Record<string, any>;

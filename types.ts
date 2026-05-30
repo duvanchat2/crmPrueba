@@ -81,14 +81,10 @@ export interface AiAgent {
 }
 
 export interface WhatsAppConfig {
-  provider: 'cloud' | 'evolution';
+  provider: 'kapso';
+  kapsoApiKey?: string;
   phoneNumberId?: string;
-  businessAccountId?: string;
-  accessToken?: string;
-  baseUrl?: string;
-  apiKey?: string;
-  instanceName?: string;
   webhookUrl: string;
   verifyToken: string;
-  status: 'connected' | 'disconnected' | 'validating' | 'qr_ready';
+  status: 'connected' | 'disconnected' | 'validating';
 }
