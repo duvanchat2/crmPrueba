@@ -2,21 +2,23 @@ import React, { useState } from 'react';
 import {
   Book,
   ChevronRight,
-  ExternalLink,
   Copy,
   Check,
-  Globe,
   Lock,
   MessageCircle,
   Code,
   Zap,
   Info,
   X,
-  Key
+  Phone,
+  Shield,
+  CheckCircle,
+  ArrowRight,
+  HelpCircle
 } from 'lucide-react';
 
 const Documentation = () => {
-  const [activeTab, setActiveTab] = useState<'kapso' | 'cloud'>('kapso');
+  const [activeTab, setActiveTab] = useState<'quickstart' | 'webhook' | 'faq'>('quickstart');
   const [copied, setCopied] = useState<string | null>(null);
 
   const handleCopy = (text: string, id: string) => {
@@ -48,220 +50,233 @@ const Documentation = () => {
         <div className="mb-10">
           <h1 className="text-3xl font-black text-slate-800 tracking-tight flex items-center gap-3">
             <Book className="w-8 h-8 text-blue-600" />
-            Centro de Documentación
+            Centro de Ayuda
           </h1>
-          <p className="text-slate-500 mt-2 font-medium">Todo lo que necesitas saber para conectar tus canales de WhatsApp.</p>
+          <p className="text-slate-500 mt-2 font-medium">Guía completa para conectar y usar WhatsApp en tu CRM.</p>
         </div>
 
         {/* Tab Switcher */}
         <div className="flex p-1 bg-slate-200/50 rounded-2xl mb-8 w-fit">
           <button
-            onClick={() => setActiveTab('kapso')}
-            className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2 ${activeTab === 'kapso' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+            onClick={() => setActiveTab('quickstart')}
+            className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2 ${activeTab === 'quickstart' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
           >
-            <Zap className="w-4 h-4" /> Kapso (Recomendado)
+            <Zap className="w-4 h-4" /> Inicio Rápido
           </button>
           <button
-            onClick={() => setActiveTab('cloud')}
-            className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2 ${activeTab === 'cloud' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+            onClick={() => setActiveTab('webhook')}
+            className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2 ${activeTab === 'webhook' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
           >
-            <Globe className="w-4 h-4" /> Cloud API (Avanzado)
+            <Code className="w-4 h-4" /> Webhooks
+          </button>
+          <button
+            onClick={() => setActiveTab('faq')}
+            className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-2 ${activeTab === 'faq' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+          >
+            <HelpCircle className="w-4 h-4" /> Preguntas Frecuentes
           </button>
         </div>
 
         <div className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
 
-          {activeTab === 'kapso' ? (
+          {activeTab === 'quickstart' && (
             <section className="space-y-8">
-              <div className="bg-blue-600 rounded-[32px] p-8 text-white shadow-xl shadow-blue-100 relative overflow-hidden">
+              <div className="bg-emerald-600 rounded-[32px] p-8 text-white shadow-xl shadow-emerald-100 relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
                 <div className="relative z-10">
-                  <h2 className="text-2xl font-black mb-2">Kapso WhatsApp Proxy</h2>
-                  <p className="opacity-90 max-w-2xl text-sm font-medium">La forma más rápida de conectar WhatsApp. Kapso actúa como proxy hacia la Cloud API de Meta, simplificando la autenticación y el setup a solo 2 minutos.</p>
-                  <div className="flex gap-4 mt-6">
-                    <a href="https://kapso.ai" target="_blank" className="bg-white text-blue-600 px-4 py-2 rounded-xl text-xs font-black uppercase flex items-center gap-2">
-                      Ir a Kapso <ExternalLink className="w-3 h-3" />
-                    </a>
-                    <a href="https://docs.kapso.ai" target="_blank" className="bg-white/20 text-white px-4 py-2 rounded-xl text-xs font-black uppercase flex items-center gap-2">
-                      Documentación <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
+                  <h2 className="text-2xl font-black mb-2">Conectar WhatsApp en 3 pasos</h2>
+                  <p className="opacity-90 max-w-2xl text-sm font-medium">La conexión es automática. Solo necesitas una cuenta de Facebook Business y un número de teléfono disponible.</p>
                 </div>
               </div>
 
               <div className="space-y-6">
-                <h3 className="text-xl font-black text-slate-800 flex items-center gap-2">
-                  <ChevronRight className="w-5 h-5 text-blue-600" />
-                  Paso 1: Obtener API Key
-                </h3>
-                <div className="bg-white border border-slate-100 rounded-[24px] p-6 shadow-sm space-y-4">
-                  <ul className="space-y-4">
-                    <li className="flex gap-4">
-                      <div className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-black text-[10px] flex-shrink-0 mt-1">1</div>
-                      <div>
-                        <p className="font-bold text-slate-800 text-sm">Regístrate en Kapso</p>
-                        <p className="text-xs text-slate-500 leading-relaxed">Ve a kapso.ai, crea una cuenta y accede a tu dashboard.</p>
-                      </div>
-                    </li>
-                    <li className="flex gap-4">
-                      <div className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-black text-[10px] flex-shrink-0 mt-1">2</div>
-                      <div>
-                        <p className="font-bold text-slate-800 text-sm">Copia tu API Key</p>
-                        <p className="text-xs text-slate-500 leading-relaxed">En el dashboard de Kapso encontrarás tu API Key (formato <code className="bg-slate-100 px-1 rounded font-bold">kps_...</code>). Cópiala y pégala en la sección de Configuración Técnica.</p>
-                      </div>
-                    </li>
-                    <li className="flex gap-4">
-                      <div className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-black text-[10px] flex-shrink-0 mt-1">3</div>
-                      <div>
-                        <p className="font-bold text-slate-800 text-sm">Obtén tu Phone Number ID</p>
-                        <p className="text-xs text-slate-500 leading-relaxed">Kapso puede provisionar un número de WhatsApp o puedes usar el tuyo propio desde Meta. El Phone Number ID aparece en tu dashboard de Kapso.</p>
-                      </div>
-                    </li>
-                  </ul>
-                </div>
-              </div>
-
-              <div className="space-y-6">
-                <h3 className="text-xl font-black text-slate-800 flex items-center gap-2">
-                  <ChevronRight className="w-5 h-5 text-blue-600" />
-                  Paso 2: Configurar Webhook
-                </h3>
-                <div className="bg-white border border-slate-100 rounded-[24px] p-6 shadow-sm">
-                  <p className="text-xs text-slate-500 mb-4 font-medium italic">Configura la URL de Callback en Kapso para recibir mensajes entrantes:</p>
-                  <div className="p-4 bg-slate-50 rounded-xl border border-slate-100">
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Webhook URL</p>
-                    <div className="flex items-center gap-2">
-                      <code className="text-blue-600 font-mono text-xs flex-1 truncate">https://api.iadscrm.com/v1/webhooks/whatsapp</code>
-                      <button onClick={() => handleCopy("https://api.iadscrm.com/v1/webhooks/whatsapp", "endp1")} className="p-2 bg-white border border-slate-200 rounded-lg shadow-sm">
-                        <Copy className="w-3 h-3 text-slate-400" />
-                      </button>
+                <div className="bg-white border border-slate-100 rounded-[24px] p-6 shadow-sm space-y-6">
+                  <div className="flex gap-4">
+                    <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center font-black text-sm flex-shrink-0">1</div>
+                    <div>
+                      <p className="font-black text-slate-800 text-sm mb-1">Ve a Configuración</p>
+                      <p className="text-xs text-slate-500 leading-relaxed">Desde el menú lateral, haz clic en <strong>"Configuración"</strong>. Verás el asistente de conexión de WhatsApp.</p>
                     </div>
                   </div>
 
-                  <div className="mt-6">
-                    <p className="text-sm font-bold text-slate-800 mb-2">Ejemplo de integración con Kapso SDK</p>
-                    <CodeBlock
-                      id="cb-kapso"
-                      language="typescript"
-                      code={`import { WhatsAppClient } from "@kapso/whatsapp-cloud-api";
+                  <div className="flex gap-4">
+                    <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center font-black text-sm flex-shrink-0">2</div>
+                    <div>
+                      <p className="font-black text-slate-800 text-sm mb-1">Haz clic en "Conectar WhatsApp"</p>
+                      <p className="text-xs text-slate-500 leading-relaxed">Se abrirá una ventana emergente de Meta donde deberás:</p>
+                      <ul className="mt-2 space-y-2">
+                        <li className="flex items-start gap-2">
+                          <ArrowRight className="w-3 h-3 text-emerald-600 mt-0.5 flex-shrink-0" />
+                          <span className="text-xs text-slate-500">Iniciar sesión con tu cuenta de Facebook</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <ArrowRight className="w-3 h-3 text-emerald-600 mt-0.5 flex-shrink-0" />
+                          <span className="text-xs text-slate-500">Seleccionar o crear tu cuenta de WhatsApp Business</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <ArrowRight className="w-3 h-3 text-emerald-600 mt-0.5 flex-shrink-0" />
+                          <span className="text-xs text-slate-500">Registrar el número de teléfono (recibirás un código de verificación)</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <ArrowRight className="w-3 h-3 text-emerald-600 mt-0.5 flex-shrink-0" />
+                          <span className="text-xs text-slate-500">Autorizar los permisos para enviar y recibir mensajes</span>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
 
-const client = new WhatsAppClient({
-  baseUrl: "https://api.kapso.ai/meta/whatsapp",
-  kapsoApiKey: process.env.KAPSO_API_KEY,
-});
-
-// Enviar mensaje
-await client.messages.sendText({
-  phoneNumberId: "<PHONE_NUMBER_ID>",
-  to: "+521234567890",
-  body: "Hola desde IADS CRM!",
-});`}
-                    />
+                  <div className="flex gap-4">
+                    <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center font-black text-sm flex-shrink-0">3</div>
+                    <div>
+                      <p className="font-black text-slate-800 text-sm mb-1">Listo</p>
+                      <p className="text-xs text-slate-500 leading-relaxed">La conexión se configura automáticamente. Los mensajes entrantes aparecerán en tu <strong>Inbox</strong> y podrás responder directamente desde la plataforma.</p>
+                    </div>
                   </div>
                 </div>
               </div>
-            </section>
-          ) : (
-            <section className="space-y-8">
-              <div className="bg-slate-700 rounded-[32px] p-8 text-white shadow-xl shadow-slate-200 relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
-                <div className="relative z-10">
-                  <h2 className="text-2xl font-black mb-2">WhatsApp Cloud API (Directo)</h2>
-                  <p className="opacity-90 max-w-2xl text-sm font-medium">Referencia avanzada para usuarios que quieren entender la API de Meta directamente. Kapso usa esta API internamente.</p>
-                  <div className="flex gap-4 mt-6">
-                    <a href="https://developers.facebook.com" target="_blank" className="bg-white text-slate-700 px-4 py-2 rounded-xl text-xs font-black uppercase flex items-center gap-2">
-                      Meta Developers <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
-                </div>
-              </div>
 
-              <div className="space-y-6">
-                <h3 className="text-xl font-black text-slate-800 flex items-center gap-2">
-                  <ChevronRight className="w-5 h-5 text-blue-600" />
-                  Configuración en Meta
-                </h3>
-                <div className="bg-white border border-slate-100 rounded-[24px] p-6 shadow-sm space-y-4">
-                  <ul className="space-y-4">
-                    <li className="flex gap-4">
-                      <div className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-black text-[10px] flex-shrink-0 mt-1">1</div>
-                      <div>
-                        <p className="font-bold text-slate-800 text-sm">Crea una Aplicación Empresarial</p>
-                        <p className="text-xs text-slate-500 leading-relaxed">Entra a Meta for Developers, "Mis Apps" &gt; "Crear App" y selecciona el tipo "Empresa".</p>
-                      </div>
-                    </li>
-                    <li className="flex gap-4">
-                      <div className="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-black text-[10px] flex-shrink-0 mt-1">2</div>
-                      <div>
-                        <p className="font-bold text-slate-800 text-sm">Agrega el producto WhatsApp</p>
-                        <p className="text-xs text-slate-500 leading-relaxed">Busca "WhatsApp" en el panel lateral y agrégalo. Se te pedirá configurar o seleccionar un Meta Business Account.</p>
-                      </div>
-                    </li>
+              <div className="p-6 bg-amber-50 rounded-[24px] border border-amber-200 flex items-start gap-4">
+                <Info className="w-6 h-6 text-amber-600 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold text-amber-800 text-sm mb-1">Requisitos importantes</p>
+                  <ul className="space-y-1 text-xs text-amber-700">
+                    <li>• El número NO debe estar registrado en WhatsApp personal (o deberás migrarlo)</li>
+                    <li>• Tu cuenta de Facebook Business debe estar verificada para enviar mensajes a más de 250 contactos/día</li>
+                    <li>• Los mensajes enviados fuera de la ventana de 24 horas requieren usar plantillas aprobadas por Meta</li>
                   </ul>
-                </div>
-              </div>
-
-              <div className="space-y-6">
-                <h3 className="text-xl font-black text-slate-800 flex items-center gap-2">
-                  <ChevronRight className="w-5 h-5 text-blue-600" />
-                  Webhook Verification
-                </h3>
-                <div className="bg-white border border-slate-100 rounded-[24px] p-6 shadow-sm">
-                  <CodeBlock
-                    id="cb1"
-                    language="nodejs"
-                    code={`// Verificación del webhook de Meta
-app.get('/webhook', (req, res) => {
-  const mode = req.query['hub.mode'];
-  const token = req.query['hub.verify_token'];
-  const challenge = req.query['hub.challenge'];
-
-  if (mode && token === VERIFY_TOKEN) {
-    res.status(200).send(challenge);
-  } else {
-    res.sendStatus(403);
-  }
-});`}
-                  />
                 </div>
               </div>
             </section>
           )}
 
-          {/* Common Section: Troubleshooting */}
-          <section className="mt-16 pt-16 border-t border-slate-200">
-            <div className="flex items-center gap-4 mb-8">
-              <div className="p-3 bg-slate-900 text-white rounded-2xl">
-                <Code className="w-6 h-6" />
+          {activeTab === 'webhook' && (
+            <section className="space-y-8">
+              <div className="bg-slate-800 rounded-[32px] p-8 text-white shadow-xl relative overflow-hidden">
+                <div className="relative z-10">
+                  <h2 className="text-2xl font-black mb-2">Configuración de Webhooks</h2>
+                  <p className="opacity-90 max-w-2xl text-sm font-medium">Los webhooks se configuran automáticamente al conectar. Esta sección es de referencia técnica.</p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-xl font-black text-slate-800">Solución de Problemas</h3>
-                <p className="text-xs text-slate-500 font-medium">Errores comunes y cómo resolverlos rápidamente.</p>
-              </div>
-            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="p-6 bg-white border border-slate-100 rounded-[24px] shadow-sm">
-                <p className="font-black text-slate-800 text-sm mb-2 flex items-center gap-2">
-                  <X className="w-4 h-4 text-red-500" /> No recibo mensajes
-                </p>
-                <p className="text-xs text-slate-500 leading-relaxed">Verifica que tu webhook URL esté correctamente configurada en Kapso y que tu servidor tenga HTTPS activo.</p>
+              <div className="space-y-6">
+                <div className="bg-white border border-slate-100 rounded-[24px] p-6 shadow-sm">
+                  <h3 className="font-black text-slate-800 text-sm mb-3 flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-blue-600" /> Verificación del Webhook
+                  </h3>
+                  <p className="text-xs text-slate-500 mb-4">Meta envía un GET para verificar tu servidor. Este proceso es automático en nuestra plataforma.</p>
+
+                  <CodeBlock
+                    id="cb-verify"
+                    language="nodejs"
+                    code={`// El servidor responde automáticamente al challenge de Meta
+// GET /api/webhooks/meta?hub.mode=subscribe&hub.verify_token=TOKEN&hub.challenge=CHALLENGE
+
+if (mode === 'subscribe' && token === VERIFY_TOKEN) {
+  res.status(200).send(challenge);
+}`}
+                  />
+                </div>
+
+                <div className="bg-white border border-slate-100 rounded-[24px] p-6 shadow-sm">
+                  <h3 className="font-black text-slate-800 text-sm mb-3 flex items-center gap-2">
+                    <Zap className="w-4 h-4 text-emerald-600" /> Recepción de Mensajes
+                  </h3>
+                  <p className="text-xs text-slate-500 mb-4">Cuando un cliente envía un mensaje, Meta lo entrega a nuestro webhook y se procesa así:</p>
+
+                  <CodeBlock
+                    id="cb-receive"
+                    language="nodejs"
+                    code={`// POST /api/webhooks/meta
+// Meta envía el payload con los mensajes entrantes
+
+payload.entry.forEach(entry => {
+  entry.changes.forEach(change => {
+    // Mensajes nuevos
+    change.value.messages?.forEach(msg => {
+      // Se crea contacto si no existe
+      // Se crea o actualiza conversación
+      // Se guarda el mensaje en el Inbox
+      // Se dispara auto-reply si hay agente AI activo
+    });
+
+    // Actualizaciones de estado (enviado, entregado, leído)
+    change.value.statuses?.forEach(status => {
+      // Se actualiza el estado del mensaje en la DB
+    });
+  });
+});`}
+                  />
+                </div>
+
+                <div className="p-4 bg-slate-50 rounded-xl border border-slate-100">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Webhook URL (configurada automáticamente)</p>
+                  <div className="flex items-center gap-2">
+                    <code className="text-blue-600 font-mono text-xs flex-1 truncate">https://api.iadscrm.com/v1/webhooks/whatsapp</code>
+                    <button onClick={() => handleCopy("https://api.iadscrm.com/v1/webhooks/whatsapp", "endp1")} className="p-2 bg-white border border-slate-200 rounded-lg shadow-sm">
+                      <Copy className="w-3 h-3 text-slate-400" />
+                    </button>
+                  </div>
+                </div>
               </div>
-              <div className="p-6 bg-white border border-slate-100 rounded-[24px] shadow-sm">
-                <p className="font-black text-slate-800 text-sm mb-2 flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-amber-500" /> Error 401 Unauthorized
-                </p>
-                <p className="text-xs text-slate-500 leading-relaxed">Verifica que tu Kapso API Key sea correcta y esté activa. Puedes regenerarla desde el dashboard de Kapso.</p>
+            </section>
+          )}
+
+          {activeTab === 'faq' && (
+            <section className="space-y-6">
+              <div className="bg-blue-600 rounded-[32px] p-8 text-white shadow-xl shadow-blue-100 relative overflow-hidden">
+                <div className="relative z-10">
+                  <h2 className="text-2xl font-black mb-2">Preguntas Frecuentes</h2>
+                  <p className="opacity-90 text-sm font-medium">Resolvemos las dudas más comunes sobre la integración de WhatsApp.</p>
+                </div>
               </div>
-            </div>
-          </section>
+
+              {[
+                {
+                  q: '¿Puedo usar mi número personal de WhatsApp?',
+                  a: 'No directamente. WhatsApp Business API requiere un número que no esté registrado en WhatsApp personal. Si quieres usar tu número actual, deberás desvincularlo de WhatsApp primero. Recomendamos usar un número nuevo dedicado al negocio.',
+                },
+                {
+                  q: '¿Cuánto cuesta enviar mensajes?',
+                  a: 'Meta cobra por conversación, no por mensaje individual. Las primeras 1,000 conversaciones al mes son gratis. Después, el costo varía por país (aprox. $0.005 - $0.08 USD por conversación). Los mensajes dentro de una ventana de 24 horas no tienen costo adicional.',
+                },
+                {
+                  q: '¿Qué es la ventana de 24 horas?',
+                  a: 'Cuando un cliente te envía un mensaje, tienes 24 horas para responder libremente con cualquier tipo de mensaje. Después de 24 horas, solo puedes enviar mensajes usando plantillas pre-aprobadas por Meta.',
+                },
+                {
+                  q: '¿Cómo funcionan las plantillas de mensajes?',
+                  a: 'Las plantillas son mensajes pre-aprobados por Meta que puedes enviar fuera de la ventana de 24 horas. Se crean desde el panel de Meta Business y pueden incluir variables personalizables (nombre del cliente, número de orden, etc.).',
+                },
+                {
+                  q: 'No recibo mensajes en mi Inbox',
+                  a: 'Verifica que: 1) Tu canal aparece como "Conectado" en Configuración, 2) El webhook está correctamente configurado (se hace automáticamente), 3) Tu servidor tiene SSL/HTTPS activo. Si el problema persiste, reconecta tu número desde Configuración.',
+                },
+                {
+                  q: '¿Puedo conectar múltiples números?',
+                  a: 'Sí, cada tenant puede tener su propio número de WhatsApp conectado. Ve a Configuración y usa "Reconectar otro número" para añadir números adicionales.',
+                },
+                {
+                  q: '¿Las respuestas automáticas del AI funcionan con WhatsApp?',
+                  a: 'Sí. Cuando tienes un agente AI activo en el Inbox, los mensajes entrantes de WhatsApp disparan automáticamente una respuesta del agente. Puedes configurar el comportamiento de cada agente AI desde la sección de Agentes.',
+                },
+              ].map((item, i) => (
+                <div key={i} className="bg-white border border-slate-100 rounded-[24px] p-6 shadow-sm">
+                  <p className="font-black text-slate-800 text-sm mb-2 flex items-start gap-2">
+                    <HelpCircle className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
+                    {item.q}
+                  </p>
+                  <p className="text-xs text-slate-500 leading-relaxed pl-6">{item.a}</p>
+                </div>
+              ))}
+            </section>
+          )}
 
           <div className="bg-slate-900 rounded-[32px] p-10 text-center space-y-4">
-            <MessageCircle className="w-12 h-12 text-blue-500 mx-auto" />
-            <h3 className="text-xl font-black text-white">¿Necesitas soporte técnico avanzado?</h3>
-            <p className="text-slate-400 text-sm max-w-md mx-auto">Nuestro equipo de ingeniería puede ayudarte con la configuración de WhatsApp vía Kapso.</p>
-            <button className="bg-blue-600 text-white px-8 py-3 rounded-2xl font-black text-sm hover:bg-blue-700 transition-all shadow-xl shadow-blue-500/20">
-              Contactar a Soporte IADS
+            <MessageCircle className="w-12 h-12 text-emerald-500 mx-auto" />
+            <h3 className="text-xl font-black text-white">¿No encuentras lo que buscas?</h3>
+            <p className="text-slate-400 text-sm max-w-md mx-auto">Nuestro equipo de soporte técnico puede ayudarte con cualquier problema de configuración.</p>
+            <button className="bg-emerald-600 text-white px-8 py-3 rounded-2xl font-black text-sm hover:bg-emerald-700 transition-all shadow-xl shadow-emerald-500/20">
+              Contactar Soporte
             </button>
           </div>
         </div>
